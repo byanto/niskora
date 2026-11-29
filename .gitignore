@@ -2,6 +2,8 @@
 samples/
 .env
 .claude/worktrees/
+# Each machine's approved commands, with its absolute paths
+.claude/settings.local.json
 # Links made by `npx skills`; the skills themselves are committed in .agents/skills/
 .claude/skills/
 # Agent instructions are part of the repo, whatever a global gitignore says
