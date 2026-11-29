@@ -3,6 +3,8 @@ package com.niskora;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.niskora.common.BusinessClock;
+import com.niskora.common.InMemoryObjectStorage;
+import com.niskora.common.ObjectStorage;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,6 +41,8 @@ class BackendStartsTest {
   @Autowired Clock clock;
 
   @Autowired BusinessClock businessClock;
+
+  @Autowired ObjectStorage objectStorage;
 
   @Test
   void answersABareUpOnTheInternalManagementPort() {
@@ -103,6 +107,11 @@ class BackendStartsTest {
     assertThat(clock.getZone()).isEqualTo(ZoneOffset.UTC);
     assertThat(Duration.between(businessClock.now(), Instant.now()).abs())
         .isLessThan(Duration.ofMinutes(1));
+  }
+
+  @Test
+  void offersTheObjectStorage() {
+    assertThat(objectStorage).isNotNull().isNotInstanceOf(InMemoryObjectStorage.class);
   }
 
   private static RestTestClient clientOn(int port) {

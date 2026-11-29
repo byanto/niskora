@@ -39,6 +39,14 @@ server:
 niskora:
   # Sent on every response (ENG-92). The image sets NISKORA_BUILD_ID to the commit hash.
   build-id: dev
+  # Object Storage (PLT-10, PLT-11). All five are required: each has an empty default, so a missing
+  # variable reaches validation and stops the start the same way a blank one does.
+  storage:
+    endpoint: ${NISKORA_STORAGE_ENDPOINT:}
+    region: ${NISKORA_STORAGE_REGION:}
+    bucket: ${NISKORA_STORAGE_BUCKET:}
+    access-key: ${NISKORA_STORAGE_ACCESS_KEY:}
+    secret-key: ${NISKORA_STORAGE_SECRET_KEY:}
 
 logging:
   structured:

@@ -1,0 +1,10 @@
+# Spring Boot loads this on top of the main application.yaml in every Spring test, so none of them
+# needs the Object Storage settings. Nothing listens at this endpoint: a use case test that stores
+# files imports FakeObjectStorageConfiguration instead.
+niskora:
+  storage:
+    endpoint: http://localhost:1
+    region: us-east-1
+    bucket: niskora-test
+    access-key: test
+    secret-key: test-secret

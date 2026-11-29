@@ -33,8 +33,9 @@ _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues
   | Database | PostgreSQL 18, reached through `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD`. |
   | First account | `java -jar app.jar create-first-user --login-name=<login name> --full-name="<full name>"` in the backend container, with the password on standard input (PLT-18). |
   | Logs | One JSON object per line on the backend's stdout (PLT-29). |
+  | Object Storage | An S3-compatible bucket (OCI Object Storage, PLT-5), reached with path-style requests through `NISKORA_STORAGE_ENDPOINT`, `NISKORA_STORAGE_REGION`, `NISKORA_STORAGE_BUCKET`, `NISKORA_STORAGE_ACCESS_KEY` and `NISKORA_STORAGE_SECRET_KEY`. One left out or blank stops the backend from starting. Keys live under three prefixes: `imports/daily/` (deleted after 1 year by the lifecycle rule, PLT-22), `imports/history/` (kept forever, PLT-23, PLT-25) and `photos/` (FND-25). The lifecycle rule covers `imports/daily/` only. |
 
-  A later rule that needs a new secret or setting adds its row here: the Gemini API key (AGT-23), the Object Storage credentials (PLT-5), the real company prefix table (FND-21) and the orders import ping address (PLT-27).
+  A later rule that needs a new secret or setting adds its row here: the Gemini API key (AGT-23), the real company prefix table (FND-21) and the orders import ping address (PLT-27).
 
 _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues/12), [Create a Gemini API key and read the free tier limits](https://github.com/byanto/niskora/issues/22), [Final review of the v1 spec](https://github.com/byanto/niskora/issues/36), [Which parts of step 1 live in the private operations repository](https://github.com/byanto/niskora/issues/76)._
 
