@@ -32,7 +32,7 @@ class ObjectKeyTest {
   @ParameterizedTest(name = "\"{0}\" is refused")
   @ValueSource(
       strings = {
-        "", " ", "/a", "a/", "a//b", "..", "a/../b", ".", ".hidden", "a\b", "a b", "ä.xlsx", "a?b"
+        "", " ", "/a", "a/", "a//b", "..", "a/../b", ".", ".hidden", "a\\b", "a b", "ä.xlsx", "a?b"
       })
   void refusesANameThatCouldEscapeItsArea(String name) {
     assertThatThrownBy(() -> new ObjectKey(DAILY_IMPORTS, name))
