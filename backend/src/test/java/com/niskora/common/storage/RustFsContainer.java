@@ -7,10 +7,11 @@ import org.testcontainers.utility.DockerImageName;
 
 /**
  * A real RustFS, the S3-compatible Object Storage of local development, in Testcontainers. The
- * image, pinned to the digest of its multi-architecture index (ENG-53), and the two keys mirror
- * compose.override.yaml; change them together. RustFS reads its root keys from {@code
- * RUSTFS_ACCESS_KEY} and {@code RUSTFS_SECRET_KEY}, serves S3 on port 9000 and answers {@code
- * /health} once it is ready.
+ * image, pinned to the digest of its multi-architecture index (ENG-53), must be the one in
+ * compose.override.yaml, and Renovate moves both in one pull request. The two keys are this test's
+ * own, not the ones of the local stack. RustFS reads its root keys from {@code RUSTFS_ACCESS_KEY}
+ * and {@code RUSTFS_SECRET_KEY}, serves S3 on port 9000 and answers {@code /health} once it is
+ * ready.
  */
 final class RustFsContainer extends GenericContainer<RustFsContainer> {
 
