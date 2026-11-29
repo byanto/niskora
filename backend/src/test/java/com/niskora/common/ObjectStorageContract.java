@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -13,8 +14,10 @@ import org.junit.jupiter.api.Test;
 /**
  * What every {@link ObjectStorage} keeps, whichever adapter is behind it. Each adapter's test
  * extends this class and returns the same Object Storage from every call to {@code storage()}
- * within one test, a new one for each test. The methods are public, not package-private, because an
- * adapter's test lives in another package and JUnit only runs the methods it can inherit.
+ * within one test, a new adapter for each test. Objects may outlive a test, because a real Object
+ * Storage keeps its bucket for the whole class, so every contract test uses keys that no other test
+ * writes. The methods are public, not package-private, because an adapter's test lives in another
+ * package and JUnit only runs the methods it can inherit.
  */
 public abstract class ObjectStorageContract {
 
@@ -69,6 +72,22 @@ public abstract class ObjectStorageContract {
       assertThat(stored.length()).isEqualTo(20L * 1024 * 1024);
       assertThat(stored.content().readAllBytes()).isEqualTo(bytes);
     }
+  }
+
+  @Test
+  public void putLeavesTheCallersStreamOpen() throws IOException {
+    boolean[] closed = {false};
+    InputStream content =
+        new ByteArrayInputStream("open".getBytes(StandardCharsets.UTF_8)) {
+          @Override
+          public void close() {
+            closed[0] = true;
+          }
+        };
+
+    storage().put(new ObjectKey(DAILY_IMPORTS, "open-stream.txt"), content, 4, "text/plain");
+
+    assertThat(closed[0]).isFalse();
   }
 
   private void put(ObjectKey key, byte[] bytes, String contentType) {
