@@ -34,6 +34,8 @@
     <bouncycastle.version>1.87</bouncycastle.version>
     <!-- Extended by the surefire argLine below; a coverage agent can add to it too. -->
     <argLine/>
+    <!-- Object Storage client. 2.59.1 was released 2026-11-13. -->
+    <aws-sdk.version>2.59.1</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
@@ -52,10 +54,28 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws-sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
   <dependencies>
+    <!-- Only the synchronous client is used; the Netty async client it would pull in is not. -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc</artifactId>
