@@ -4,14 +4,17 @@ import com.niskora.common.ObjectKey;
 import com.niskora.common.ObjectStorage;
 import com.niskora.common.ObjectStorageException;
 import com.niskora.common.StoredObject;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.Optional;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
+import software.amazon.awssdk.core.exception.AbortedException;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
@@ -75,6 +78,16 @@ final class S3ObjectStorage implements ObjectStorage, AutoCloseable {
           RequestBody.fromInputStream(content, length));
     } catch (SdkException e) {
       throw new ObjectStorageException("Could not store " + key.value(), e);
+    } catch (IllegalStateException e) {
+      // Checked against the SDK 2.59.1 bytecode (ContentStreamProvider$3.newStream): a stream that
+      // cannot mark and reset is handed out once, and the retry after a failed first attempt asks
+      // for it again and gets this IllegalStateException, which has no cause: the SDK does not
+      // keep the first failure. Retries are set per client, not per request, so the narrowest fix
+      // is to report this one case, and only for such a stream, as the put failing.
+      if (content.markSupported()) {
+        throw e;
+      }
+      throw new ObjectStorageException("Could not store " + key.value(), e);
     }
   }
 
@@ -98,12 +111,85 @@ final class S3ObjectStorage implements ObjectStorage, AutoCloseable {
     String contentType = response.response().contentType();
     return Optional.of(
         new StoredObject(
-            response, length, contentType == null ? UNKNOWN_CONTENT_TYPE : contentType));
+            new IOExceptionStream(response),
+            length,
+            contentType == null ? UNKNOWN_CONTENT_TYPE : contentType));
   }
 
   @Override
   public void close() {
     client.close();
+  }
+
+  /**
+   * The SDK's response stream throws its own unchecked exceptions while it is read: {@link
+   * AbortedException} when the reading thread is interrupted, other {@link SdkException}s when the
+   * connection drops. {@link ObjectStorage#get} promises an {@link IOException}, so this turns each
+   * into one. An interrupt becomes an {@link InterruptedIOException} and the thread's interrupt
+   * flag stays set. Closing closes the response. Checked against the SDK 2.59.1 bytecode:
+   * SdkFilterInputStream.abortIfNeeded throws AbortedException from read, skip, available and
+   * close.
+   */
+  private static final class IOExceptionStream extends FilterInputStream {
+
+    IOExceptionStream(InputStream response) {
+      super(response);
+    }
+
+    @Override
+    public int read() throws IOException {
+      try {
+        return super.read();
+      } catch (SdkException e) {
+        throw asIOException(e);
+      }
+    }
+
+    @Override
+    public int read(byte[] buffer, int offset, int length) throws IOException {
+      try {
+        return super.read(buffer, offset, length);
+      } catch (SdkException e) {
+        throw asIOException(e);
+      }
+    }
+
+    @Override
+    public long skip(long count) throws IOException {
+      try {
+        return super.skip(count);
+      } catch (SdkException e) {
+        throw asIOException(e);
+      }
+    }
+
+    @Override
+    public int available() throws IOException {
+      try {
+        return super.available();
+      } catch (SdkException e) {
+        throw asIOException(e);
+      }
+    }
+
+    @Override
+    public void close() throws IOException {
+      try {
+        super.close();
+      } catch (SdkException e) {
+        throw asIOException(e);
+      }
+    }
+
+    private static IOException asIOException(SdkException failure) {
+      if (failure instanceof AbortedException) {
+        Thread.currentThread().interrupt();
+        InterruptedIOException interrupted = new InterruptedIOException(failure.getMessage());
+        interrupted.initCause(failure);
+        return interrupted;
+      }
+      return new IOException(failure.getMessage(), failure);
+    }
   }
 
   private static void closeQuietly(InputStream stream) {
