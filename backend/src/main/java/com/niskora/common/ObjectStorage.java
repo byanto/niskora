@@ -19,9 +19,10 @@ public interface ObjectStorage {
 
   /**
    * The file under {@code key}. It is empty only when nothing is stored under the key. The caller
-   * closes the result.
+   * closes the result. A failure while the caller reads {@link StoredObject#content()} surfaces as
+   * an {@link java.io.IOException} from that stream, not as an {@link ObjectStorageException}.
    *
-   * @throws ObjectStorageException for any other failure
+   * @throws ObjectStorageException for any other failure while fetching the file
    */
   Optional<StoredObject> get(ObjectKey key);
 }

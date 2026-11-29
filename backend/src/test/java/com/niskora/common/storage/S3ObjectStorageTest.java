@@ -20,7 +20,6 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3Configuration;
 
 /** The S3 adapter, against a real RustFS. The contract every adapter keeps runs here too. */
 class S3ObjectStorageTest extends ObjectStorageContract {
@@ -28,6 +27,7 @@ class S3ObjectStorageTest extends ObjectStorageContract {
   private static final String BUCKET = "niskora-test";
   private static final String REGION = "us-east-1";
   private static final byte[] BYTES = {1, 2, 3};
+  private static final String WRONG_SECRET = "wrong-secret";
 
   private static RustFsContainer rustfs;
 
@@ -45,7 +45,7 @@ class S3ObjectStorageTest extends ObjectStorageContract {
                 StaticCredentialsProvider.create(
                     AwsBasicCredentials.create(
                         RustFsContainer.ACCESS_KEY, RustFsContainer.SECRET_KEY)))
-            .serviceConfiguration(S3Configuration.builder().pathStyleAccessEnabled(true).build())
+            .forcePathStyle(true)
             .build()) {
       admin.createBucket(b -> b.bucket(BUCKET));
     }
@@ -100,22 +100,48 @@ class S3ObjectStorageTest extends ObjectStorageContract {
   }
 
   @Test
-  void wrongCredentialsFailWithAnObjectStorageException() {
+  void putWithWrongCredentialsFailsWithAnObjectStorageException() {
     ObjectKey key = new ObjectKey(StorageArea.PHOTOS, "p.jpg");
     try (S3ObjectStorage broken =
-        S3ObjectStorage.create(properties(rustfs.endpoint(), BUCKET, "wrong-secret"))) {
-      assertThatThrownBy(() -> broken.get(key))
+        S3ObjectStorage.create(properties(rustfs.endpoint(), BUCKET, WRONG_SECRET))) {
+      assertThatThrownBy(
+              () -> broken.put(key, new ByteArrayInputStream(BYTES), BYTES.length, "image/jpeg"))
           .isInstanceOf(ObjectStorageException.class)
-          .satisfies(e -> {
-            for (Throwable t = e; t != null; t = t.getCause()) {
-              assertThat(String.valueOf(t.getMessage())).doesNotContain("wrong-secret");
-            }
-          });
+          .hasMessageContaining(key.value())
+          .hasCauseInstanceOf(SdkException.class)
+          .satisfies(e -> assertThatTheSecretIsNotIn(e));
     }
   }
 
   @Test
-  void anUnreachableObjectStorageFailsWithAnObjectStorageException() {
+  void getWithWrongCredentialsFailsWithAnObjectStorageException() {
+    ObjectKey key = new ObjectKey(StorageArea.PHOTOS, "p.jpg");
+    try (S3ObjectStorage broken =
+        S3ObjectStorage.create(properties(rustfs.endpoint(), BUCKET, WRONG_SECRET))) {
+      assertThatThrownBy(() -> broken.get(key))
+          .isInstanceOf(ObjectStorageException.class)
+          .hasMessageContaining(key.value())
+          .hasCauseInstanceOf(SdkException.class)
+          .satisfies(e -> assertThatTheSecretIsNotIn(e));
+    }
+  }
+
+  @Test
+  void putToAnUnreachableObjectStorageFailsWithAnObjectStorageException() {
+    ObjectKey key = new ObjectKey(StorageArea.PHOTOS, "p.jpg");
+    try (S3ObjectStorage broken =
+        S3ObjectStorage.create(
+            properties(URI.create("http://localhost:1"), BUCKET, RustFsContainer.SECRET_KEY))) {
+      assertThatThrownBy(
+              () -> broken.put(key, new ByteArrayInputStream(BYTES), BYTES.length, "image/jpeg"))
+          .isInstanceOf(ObjectStorageException.class)
+          .hasMessageContaining(key.value())
+          .hasCauseInstanceOf(SdkException.class);
+    }
+  }
+
+  @Test
+  void getFromAnUnreachableObjectStorageFailsWithAnObjectStorageException() {
     ObjectKey key = new ObjectKey(StorageArea.PHOTOS, "p.jpg");
     try (S3ObjectStorage broken =
         S3ObjectStorage.create(
@@ -124,6 +150,12 @@ class S3ObjectStorageTest extends ObjectStorageContract {
           .isInstanceOf(ObjectStorageException.class)
           .hasMessageContaining(key.value())
           .hasCauseInstanceOf(SdkException.class);
+    }
+  }
+
+  private static void assertThatTheSecretIsNotIn(Throwable failure) {
+    for (Throwable t = failure; t != null; t = t.getCause()) {
+      assertThat(String.valueOf(t.getMessage())).doesNotContain(WRONG_SECRET);
     }
   }
 

@@ -2,7 +2,7 @@ package com.niskora.common;
 
 /**
  * The three areas of Object Storage, each one a key prefix inside the single bucket. Daily import
- * files (PLT-22, PLT-25) and history import files (PLT-23) live apart because only {@link
+ * files (PLT-22) and history import files (PLT-23, PLT-25) live apart because only {@link
  * #DAILY_IMPORTS} is covered by the lifecycle rule that deletes old files. Photos (FND-25) are kept
  * until they are removed.
  */

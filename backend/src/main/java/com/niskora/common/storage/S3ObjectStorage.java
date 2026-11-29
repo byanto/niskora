@@ -24,7 +24,7 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
  * Amazon S3 Compatibility API in production, RustFS locally and in tests. It owns the one {@link
  * S3Client} the application uses.
  */
-public final class S3ObjectStorage implements ObjectStorage, AutoCloseable {
+final class S3ObjectStorage implements ObjectStorage, AutoCloseable {
 
   /** What a response without a content type is served as (RFC 9110, section 8.3). */
   private static final String UNKNOWN_CONTENT_TYPE = "application/octet-stream";
@@ -52,7 +52,7 @@ public final class S3ObjectStorage implements ObjectStorage, AutoCloseable {
    *       https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/s3-checksums.html
    * </ul>
    */
-  public static S3ObjectStorage create(ObjectStorageProperties properties) {
+  static S3ObjectStorage create(ObjectStorageProperties properties) {
     S3Client client =
         S3Client.builder()
             .endpointOverride(properties.endpoint())

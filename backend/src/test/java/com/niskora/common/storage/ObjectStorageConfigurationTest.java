@@ -75,7 +75,7 @@ class ObjectStorageConfigurationTest {
         .withPropertyValues(settings(name, null))
         .run(context -> {
           assertThat(context).hasFailed();
-          assertThat(stackTrace(context.getStartupFailure())).contains(reported(name));
+          assertThat(failureReport(context.getStartupFailure())).contains(reported(name));
         });
   }
 
@@ -86,7 +86,7 @@ class ObjectStorageConfigurationTest {
         .withPropertyValues(settings(name, "  "))
         .run(context -> {
           assertThat(context).hasFailed();
-          assertThat(stackTrace(context.getStartupFailure())).contains(reported(name));
+          assertThat(failureReport(context.getStartupFailure())).contains(reported(name));
         });
   }
 
@@ -97,7 +97,7 @@ class ObjectStorageConfigurationTest {
         .withPropertyValues(settings(name, ""))
         .run(context -> {
           assertThat(context).hasFailed();
-          assertThat(stackTrace(context.getStartupFailure())).contains(reported(name));
+          assertThat(failureReport(context.getStartupFailure())).contains(reported(name));
         });
   }
 
@@ -108,7 +108,8 @@ class ObjectStorageConfigurationTest {
         .withPropertyValues(settings("endpoint", endpoint))
         .run(context -> {
           assertThat(context).hasFailed();
-          assertThat(stackTrace(context.getStartupFailure())).contains("niskora.storage.endpoint");
+          assertThat(failureReport(context.getStartupFailure()))
+              .contains("niskora.storage.endpoint");
         });
   }
 
@@ -119,7 +120,7 @@ class ObjectStorageConfigurationTest {
         .withPropertyValues("niskora.storage.secret-key=" + SECRET)
         .run(context -> {
           assertThat(context).hasFailed();
-          String text = stackTrace(context.getStartupFailure());
+          String text = failureReport(context.getStartupFailure());
           assertThat(text).contains("niskora.storage.bucket");
           assertThat(text).doesNotContain(SECRET);
         });
@@ -167,9 +168,9 @@ class ObjectStorageConfigurationTest {
 
   /**
    * What a person sees when the backend does not start: the stack trace with every cause, then what
-   * Spring Boot's failure analyzers print for it (the failure report).
+   * the first failure analyzer that recognises it prints, as a real start prints only one.
    */
-  private static String stackTrace(@Nullable Throwable failure) {
+  private static String failureReport(@Nullable Throwable failure) {
     if (failure == null) {
       throw new AssertionError("the context did not fail");
     }
@@ -185,6 +186,7 @@ class ObjectStorageConfigurationTest {
       FailureAnalysis analysis = analyzer.analyze(failure);
       if (analysis != null) {
         text.append(analysis.getDescription()).append(analysis.getAction());
+        break;
       }
     }
     return text.toString();

@@ -47,7 +47,8 @@ services:
       # RustFS's console, in a browser at http://localhost:9001.
       - "127.0.0.1:9001:9001"
 
-  # A one-shot job: waits until RustFS answers, makes the bucket if it is missing, then exits 0.
+  # A one-shot job: waits up to 60 seconds until RustFS accepts the keys (and fails, printing the
+  # last error, when it does not), makes the bucket if it is missing, then exits 0.
   # Running it again changes nothing.
   rustfs-bucket:
     image: amazon/aws-cli:2.34.0@sha256:97cc5f847898f54432492c128408c62e0df2153d9ad36573be8e5a03826123b0
@@ -60,10 +61,17 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        until aws --endpoint-url http://rustfs:9000 s3api list-buckets > /dev/null 2>&1; do
+        tries=0
+        until out=$$(aws --endpoint-url http://rustfs:9000 s3api list-buckets 2>&1); do
+          tries=$$((tries + 1))
+          if [ "$$tries" -ge 60 ]; then
+            echo "RustFS did not accept the keys within 60 seconds: $$out" >&2
+            exit 1
+          fi
           sleep 1
         done
-        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket niskora-uploads 2> /dev/null           || aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket niskora-uploads
+        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket niskora-uploads 2> /dev/null \
+          || aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket niskora-uploads
 
 volumes:
   rustfs-data:
