@@ -107,6 +107,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
 - **ENG-40** Any change that touches a screen is also opened and checked by the coding agent in a real browser, with a screenshot on the pull request. The browser tool is installed on the developer machine and is not in the repository.
 - **ENG-41** A flaky test is fixed or deleted. It is never retried automatically.
 - **ENG-42** There is no coverage percentage gate. JaCoCo reports coverage.
+- **ENG-95** A backend test's name is a sentence about the behaviour it proves, in camelCase and in the glossary's words, with no `test` or `should` prefix: `aKeyReusedOnAnotherPathIsRefused`. There is no `@DisplayName` and no `@Nested`. Tests that need a different context go in a class of their own, split by the seam under test. A parameterized test labels each case with `@ParameterizedTest(name = ...)`.
 
 _Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14)._
 
