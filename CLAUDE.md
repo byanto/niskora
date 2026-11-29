@@ -53,7 +53,7 @@ Plan session:
 3. Write the plan with `writing-plans`. Save it to `docs/plans/<issue-number>-<slug>.md`, not the skill's default folder. The plan names the issue as its spec. Keep it to 5 to 8 tasks; a ticket that needs more gets split.
    - The tests the plan names are the seams under test: approving the plan confirms them for `mattpocock-skills:tdd`, so an implementer never stops to ask.
    - A plan that changes a screen ends with a task that opens each changed screen in a real browser with `chrome-devtools-axi` and saves the screenshots for the pull request (ENG-40).
-4. Commit the plan on the ticket branch and open the pull request as a draft. A plan runs only after the maintainer approves it.
+4. Commit the plan on the ticket branch and open the pull request as a draft, with "Part of #<issue>" in its body, never "Closes". The maintainer approves the plan with a review and leaves the pull request open: the run session adds the implementation to it. A plan runs only after that approval, and a draft that holds only a plan is never merged.
 
 Run session:
 
@@ -62,6 +62,6 @@ Run session:
 3. Every implementer brief makes `source-driven-development` mandatory. Every task that adds behaviour is test first, following `mattpocock-skills:tdd`. The API contract order above still holds.
 4. After each task review, post the review as a comment on the pull request (`gh pr comment`). The workspace under `.superpowers/sdd/` is deleted after the run, so the comments are the only record.
 5. The final review is `mattpocock-skills:code-review`, in place of `superpowers:requesting-code-review`. It replaces only the reviewer: the rest of the skill's `references/final-review.md` still holds. Give `code-review` the ledger's parked findings, then run the single fix wave and its scoped re-review, and post "Rulings I made" as a comment on the pull request.
-6. In place of `superpowers:finishing-a-development-branch`: run the local gate (see Before pushing), then write the pull request description with `mattpocock-skills:pr` and mark the pull request ready. Never merge.
+6. In place of `superpowers:finishing-a-development-branch`: run the local gate (see Before pushing), then write the pull request description with `mattpocock-skills:pr`, with "Closes #<issue>" in it, and mark the pull request ready. Never merge.
 
 A plan is a record of its ticket. Never edit it after its pull request merges; a change of course is a new plan.
