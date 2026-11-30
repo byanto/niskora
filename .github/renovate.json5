@@ -28,6 +28,16 @@
       ],
       datasourceTemplate: "docker",
     },
+    // Same for the Testcontainers RustFS image, which is the image in compose.override.yaml.
+    {
+      customType: "regex",
+      description: "RustFS image in the backend tests",
+      managerFilePatterns: ["/^backend/src/test/java/.+\\.java$/"],
+      matchStrings: [
+        '"(?<depName>rustfs/rustfs):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"',
+      ],
+      datasourceTemplate: "docker",
+    },
     // Spotless names google-java-format by version only, with no Maven coordinates, so the maven
     // manager does not see it.
     {
@@ -98,7 +108,7 @@
       groupName: "frontend",
     },
     {
-      // The Dockerfiles, compose.yaml and the backend tests' PostgreSQL image.
+      // The Dockerfiles, compose.yaml and the backend tests' PostgreSQL and RustFS images.
       description: "Docker images in one pull request",
       matchDatasources: ["docker"],
       groupName: "Docker images",

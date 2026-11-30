@@ -12,11 +12,66 @@ services:
   backend:
     environment:
       SPRING_DATASOURCE_PASSWORD: niskora
+      # The Object Storage settings (PLT-10), pointing at RustFS below. The backend does not start
+      # without them.
+      NISKORA_STORAGE_ENDPOINT: http://rustfs:9000
+      NISKORA_STORAGE_REGION: us-east-1
+      NISKORA_STORAGE_BUCKET: niskora-uploads
+      NISKORA_STORAGE_ACCESS_KEY: niskora
+      NISKORA_STORAGE_SECRET_KEY: niskora-local-secret
     ports:
       # For the Vite dev server's /api proxy (FE-83): the API, then Actuator's management port.
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8081:8081"
+    depends_on:
+      rustfs-bucket:
+        condition: service_completed_successfully
 
   caddy:
     ports:
       - "127.0.0.1:8000:80"
+
+  # Object Storage for local development (PLT-11). The image mirrors RustFsContainer in the backend
+  # tests; change them together.
+  rustfs:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    environment:
+      # Development passwords, for this machine's stack only.
+      RUSTFS_ACCESS_KEY: niskora
+      RUSTFS_SECRET_KEY: niskora-local-secret
+    volumes:
+      - rustfs-data:/data
+    ports:
+      # The S3 API, for a client such as the AWS CLI.
+      - "127.0.0.1:9000:9000"
+      # RustFS's console, in a browser at http://localhost:9001.
+      - "127.0.0.1:9001:9001"
+
+  # A one-shot job: waits up to 60 seconds until RustFS accepts the keys (and fails, printing the
+  # last error, when it does not), makes the bucket if it is missing, then exits 0.
+  # Running it again changes nothing.
+  rustfs-bucket:
+    image: amazon/aws-cli:2.34.0@sha256:97cc5f847898f54432492c128408c62e0df2153d9ad36573be8e5a03826123b0
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: niskora
+      AWS_SECRET_ACCESS_KEY: niskora-local-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        tries=0
+        until out=$$(aws --endpoint-url http://rustfs:9000 s3api list-buckets 2>&1); do
+          tries=$$((tries + 1))
+          if [ "$$tries" -ge 60 ]; then
+            echo "RustFS did not accept the keys within 60 seconds: $$out" >&2
+            exit 1
+          fi
+          sleep 1
+        done
+        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket niskora-uploads 2> /dev/null \
+          || aws --endpoint-url http://rustfs:9000 s3api create-bucket --bucket niskora-uploads
+
+volumes:
+  rustfs-data:
