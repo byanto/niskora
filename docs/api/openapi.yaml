@@ -37,7 +37,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Session"
+                $ref: "#/components/schemas/SessionResponse"
           description: OK
       tags:
       - session-controller
@@ -54,7 +54,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Session"
+                $ref: "#/components/schemas/SessionResponse"
           description: OK
       tags:
       - session-controller
@@ -364,14 +364,14 @@ components:
           minLength: 1
       required:
       - password
-    Session:
+    SessionResponse:
       type: object
       properties:
         user:
-          $ref: "#/components/schemas/SessionUser"
+          $ref: "#/components/schemas/SessionUserResponse"
       required:
       - user
-    SessionUser:
+    SessionUserResponse:
       type: object
       properties:
         fullName:
