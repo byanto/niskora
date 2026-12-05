@@ -53,7 +53,7 @@ Plan session:
 3. Write the plan with `writing-plans`. Save it to `docs/plans/<issue-number>-<slug>.md`, not the skill's default folder. The plan names the issue as its spec. Keep it to 5 to 8 tasks; a ticket that needs more gets split.
    - The tests the plan names are the seams under test: approving the plan confirms them for `mattpocock-skills:tdd`, so an implementer never stops to ask.
    - A plan that changes a screen ends with a task that opens each changed screen in a real browser with `chrome-devtools-axi` and saves the screenshots for the pull request (ENG-40).
-4. Commit the plan on the ticket branch and open the pull request as a draft, with "Part of #<issue>" in its body, never "Closes". The maintainer approves the plan with a review and leaves the pull request open: the run session adds the implementation to it. A plan runs only after that approval, and a draft that holds only a plan is never merged.
+4. Commit the plan on the ticket branch and open the pull request as a draft, with "Part of #<issue>" in its body, never "Closes". The maintainer approves the plan in a review or a comment on the pull request, since GitHub does not let the author approve their own, and leaves it open: the run session adds the implementation to it. A plan runs only after that approval, and a draft that holds only a plan is never merged.
 
 Run session:
 
