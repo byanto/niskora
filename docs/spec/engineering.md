@@ -58,9 +58,15 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
   - Only `imports` answers whether data is stale.
   - `agent` holds no business data. Each tool calls a public query interface, the same ones the screens use, and no module knows that `agent` exists ([ADR 0005](../adr/0005-the-agent-answers-through-fixed-tools-and-never-writes-sql.md)).
 - **ENG-17** Rules live in the domain layer of a module, where they are tested without Spring and without a database. A use case that grows slow to test is a sign that rules have leaked out of the domain layer.
+- **ENG-97** A module is built in layers, each named by its role (ENG-96). The choice is recorded in [ADR 0006](../adr/0006-modules-expose-concrete-services.md).
+  - **Domain** (classes with no role suffix): the rules, in plain Java. No `org.springframework` import, checked by an ArchUnit test. Rules are tested with plain JUnit (ENG-17). Entities may carry `jakarta.persistence` annotations: they are inert metadata, and an entity is still made with `new` in a plain test.
+  - **Application** (`Service`): loads, asks the domain, saves, and holds the transaction. It holds no rule of its own.
+  - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. A repository is one package-private interface extending `JpaRepository`.
+  - **What other modules see:** the public `Service` classes and domain types in the module's base package, and the shared helpers in `common.api`, a named interface. Everything else is package-private or in a sub-package, and Spring Modulith fails the build on a reach inside (ENG-43).
+  - **Interfaces** only where there is more than one implementation, which in practice means systems outside niskora: `ObjectStorage` today, the AI provider later (ENG-34). No use case interface per operation, no repository port.
 - **ENG-18** Pricing becomes its own module `pricing` after v1, depending only on `catalogue`. v1 creates nothing for it, not even an empty module.
 
-_Sources: [Bounded contexts and module layout](https://github.com/byanto/niskora/issues/6), [Reporting and read model approach](https://github.com/byanto/niskora/issues/15), [Purchase order model and documents](https://github.com/byanto/niskora/issues/9), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28)._
+_Sources: [Bounded contexts and module layout](https://github.com/byanto/niskora/issues/6), [Reporting and read model approach](https://github.com/byanto/niskora/issues/15), [Purchase order model and documents](https://github.com/byanto/niskora/issues/9), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 
 ## 3. Database
 
@@ -115,7 +121,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
 
 - **ENG-43** A test runs `ApplicationModules.verify()` on every build. It fails on a cycle and on any reach into another module's internals.
 - **ENG-44** The same test regenerates the module diagram into `docs/`.
-- **ENG-45** Rules inside a module are enforced with ArchUnit once they exist.
+- **ENG-45** Rules inside a module are enforced with ArchUnit: `NamingRulesTest` (ENG-96), `TimeRulesTest` (ENG-64) and `StorageRulesTest`.
 
 _Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14)._
 
@@ -132,8 +138,25 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
 - **ENG-49** Backend: Spotless with google-java-format, Error Prone with NullAway and JSpecify annotations, and compiler warnings as errors.
 - **ENG-50** Frontend: TypeScript strict mode, ESLint and Prettier.
 - **ENG-51** All of them fail the build. No hosted analysis service is used.
+- **ENG-96** A suffix names a technical role; a class with no suffix is a domain concept, named in [`GLOSSARY.md`](../../GLOSSARY.md)'s words.
 
-_Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14)._
+  | Suffix | Means |
+  | --- | --- |
+  | `Controller` | the HTTP endpoints of one resource |
+  | `Request` / `Response` | a JSON body in or out, nested in its controller and never used outside the web layer |
+  | `Service` | a module's business operations. The public ones are the module's way in for other modules |
+  | `Repository` | database access for one entity |
+  | `Worker` | a scheduled background loop |
+  | `Reader` | reads an external file format, only in `imports` |
+  | `Command` | a command run from the command line on the server, such as `FirstUserCommand` |
+  | `Application`, `Configuration`, `Properties`, `Filter`, `Interceptor`, `Resolver`, `Handler`, `Exception` | the Spring or Java role |
+  | none | domain: an entity (package-private), a value such as `BusinessDay`, or the input of a service operation such as `SingleSkuDetails` |
+
+  An implementation of an interface for an outside system is named after its technology and the interface, `S3ObjectStorage`, and lives in a sub-package. A nested type takes the role of its enclosing class.
+
+  An HTTP `Request` and the input of a service operation are different things. The first is the API contract at the edge; the second is an in-process call between modules in domain words (ENG-16). `NamingRulesTest` fails the build when a class with no role suffix depends on Spring.
+
+_Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 
 ## 10. Dependency updates
 
