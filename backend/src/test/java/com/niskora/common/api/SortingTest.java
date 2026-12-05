@@ -1,9 +1,9 @@
-package com.niskora.common;
+package com.niskora.common.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.niskora.common.Sorting.SortField;
+import com.niskora.common.api.Sorting.SortField;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

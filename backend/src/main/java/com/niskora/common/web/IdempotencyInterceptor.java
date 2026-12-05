@@ -1,7 +1,7 @@
 package com.niskora.common.web;
 
-import com.niskora.common.Problems;
 import com.niskora.common.WithoutIdempotencyKey;
+import com.niskora.common.api.Problems;
 import com.niskora.common.web.IdempotencyFilter.BufferedBody;
 import com.niskora.common.web.IdempotencyKeyService.Answered;
 import com.niskora.common.web.IdempotencyKeyService.Claim;

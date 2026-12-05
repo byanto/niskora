@@ -1,6 +1,7 @@
 package com.niskora.identity;
 
 import com.niskora.common.WithoutIdempotencyKey;
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

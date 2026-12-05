@@ -1,6 +1,7 @@
 package com.niskora.identity;
 
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;

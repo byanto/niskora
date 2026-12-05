@@ -3,7 +3,7 @@ package com.niskora.identity;
 import com.niskora.common.ChangedBy;
 import com.niskora.common.ExpectedVersion;
 import com.niskora.common.FieldProblem;
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
