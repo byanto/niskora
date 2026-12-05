@@ -28,7 +28,7 @@ class FirstUserCommandTest {
 
   private static final String PASSWORD = "correct horse battery";
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   @Autowired UserDetailsService userDetailsService;
 

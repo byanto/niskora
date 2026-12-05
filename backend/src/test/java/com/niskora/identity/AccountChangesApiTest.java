@@ -34,7 +34,7 @@ class AccountChangesApiTest {
 
   @Autowired MockMvc mvc;
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   private UUID rina;
   private UUID bayu;

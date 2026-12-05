@@ -6,10 +6,10 @@ import com.niskora.common.PagedList;
 import com.niskora.common.Problems;
 import com.niskora.common.Sorting;
 import com.niskora.common.Sorting.SortField;
-import com.niskora.identity.Users.NoSuchUserException;
-import com.niskora.identity.Users.SlowedDownException;
-import com.niskora.identity.Users.UserRefusedException;
-import com.niskora.identity.Users.VersionMismatchException;
+import com.niskora.identity.UserService.NoSuchUserException;
+import com.niskora.identity.UserService.SlowedDownException;
+import com.niskora.identity.UserService.UserRefusedException;
+import com.niskora.identity.UserService.VersionMismatchException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -66,9 +66,9 @@ class UsersController {
   private static final Order TIE_BREAKER = Order.asc("id");
 
   private final UserRepository repository;
-  private final Users users;
+  private final UserService users;
 
-  UsersController(UserRepository repository, Users users) {
+  UsersController(UserRepository repository, UserService users) {
     this.repository = repository;
     this.users = users;
   }
@@ -171,7 +171,7 @@ class UsersController {
     } catch (UserRefusedException refused) {
       throw refusal(refused);
     } catch (SlowedDownException slowedDown) {
-      throw Logins.tooManyAttempts(slowedDown.waitFor());
+      throw LoginService.tooManyAttempts(slowedDown.waitFor());
     }
     return withVersion(ResponseEntity.ok(), user);
   }

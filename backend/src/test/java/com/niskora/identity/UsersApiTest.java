@@ -41,7 +41,7 @@ class UsersApiTest {
 
   @Autowired MockMvc mvc;
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   @Autowired UserRepository repository;
 

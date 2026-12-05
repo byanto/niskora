@@ -27,9 +27,9 @@ class SessionController {
 
   static final String PATH = "/api/identity/session";
 
-  private final Logins logins;
+  private final LoginService logins;
 
-  SessionController(Logins logins) {
+  SessionController(LoginService logins) {
     this.logins = logins;
   }
 

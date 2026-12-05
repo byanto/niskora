@@ -38,7 +38,7 @@ import org.springframework.web.ErrorResponseException;
  * and keep the logged-in user in the session.
  */
 @Component
-class Logins {
+class LoginService {
 
   private final AuthenticationManager authenticationManager;
   private final LoginThrottle throttle;
@@ -48,7 +48,7 @@ class Logins {
   private final SecurityContextHolderStrategy contextHolder =
       SecurityContextHolder.getContextHolderStrategy();
 
-  Logins(
+  LoginService(
       UserDetailsService userDetailsService,
       PasswordEncoder passwordEncoder,
       LoginThrottle throttle,
