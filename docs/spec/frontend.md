@@ -156,10 +156,11 @@ _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskor
   | a verb | a call that changes something on the backend | `addUser`, `resetPassword` |
   | `use<Thing>` | a React hook | `useAccountChange` |
   | `<Thing>Id` | a branded id (FE-44) | `UserId` |
-  | no suffix, in a `.ts` file | a domain type, unwrapped from the generated `...Response` schema in its feature's `.ts` file, which no component imports directly | `User`, `NewUser` |
-  | no suffix, in a `.tsx` file | a component that is not a screen, dialog or badge | `Shell`, `Sidebar`, `ChangeProblem` |
+  | no suffix, in a `.ts` file | a domain type or the input of a call, taken from the generated schema where there is one and wrapped in its feature's `.ts` file, which no component imports directly; also a type or value of the subject, such as a sort field list | `User`, `NewUser`, `AccountChange`, `UsersSearch` |
+  | no suffix, in a `.tsx` file | a component that is not a screen, dialog or badge, or a type that the component takes | `Shell`, `Sidebar`, `ChangeProblem`, `RestockLevel` |
+  | `<Thing>.test.ts` / `.test.tsx` | the test of the file of the same name, or of a flow that spans files, named after the flow | `UsersScreen.test.tsx`, `Session.test.tsx`, `ui/screen-states.test.tsx` |
 
-  "No suffix means a domain type" holds only for a name in a `.ts` file. A `.tsx` component may have no role suffix. `app/`, `routes/`, `lib/` and `test/` hold what FE-49 says they hold. `lib/i18n/en/<module>.ts` holds each module's text.
+  "No suffix means a domain type" holds only for a name in a `.ts` file. A `.tsx` component may have no role suffix. `app/` follows the table, and its `router.tsx` is the one camelCase `.tsx` file because it exports a function and no component. A hook's file is named after the hook, as in `useAccountChange.ts`. `routes/` files are named as TanStack Router file routes require (`__root.tsx`, `_shell.tsx`, `login.tsx`) and `routeTree.gen.ts` is generated. `main.tsx`, `index.css` and `vite-env.d.ts` are the Vite entry files. `lib/` holds helpers named for their subject (`format.ts`, `problem.ts`), and `lib/api/schema.d.ts` is generated. `test/` holds the test setup, named for what each file sets up. `lib/i18n/en/<module>.ts` holds each module's text. `app/`, `routes/`, `lib/` and `test/` hold what FE-49 says they hold.
 
 _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 
