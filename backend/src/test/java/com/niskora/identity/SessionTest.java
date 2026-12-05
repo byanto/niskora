@@ -31,7 +31,7 @@ class SessionTest {
 
   @Autowired MockMvc mvc;
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   private UUID rina;
 

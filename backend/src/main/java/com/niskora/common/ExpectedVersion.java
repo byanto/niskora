@@ -7,7 +7,7 @@ package com.niskora.common;
  * backend handed out as an {@code ETag}, such as {@code "3"}, a 400.
  *
  * <p>The module compares it with the resource's current version while it holds the resource's row,
- * and refuses a mismatch with {@link Problems#versionMismatch}.
+ * and refuses a mismatch with {@link com.niskora.common.api.Problems#versionMismatch}.
  */
 public record ExpectedVersion(long value) {
 

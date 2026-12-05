@@ -48,7 +48,7 @@ class OpenApiDocumentTest {
         // A response always includes every field (ENG-74), so each one is required.
         .contains(
             """
-                SessionUser:
+                SessionUserResponse:
                   type: object
                   properties:
                     fullName:

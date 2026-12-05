@@ -1,7 +1,7 @@
 package com.niskora.common.web;
 
 import com.niskora.common.FieldProblem;
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;

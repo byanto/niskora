@@ -1,6 +1,7 @@
 package com.niskora.identity;
 
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
@@ -38,7 +39,7 @@ import org.springframework.web.ErrorResponseException;
  * and keep the logged-in user in the session.
  */
 @Component
-class Logins {
+class LoginService {
 
   private final AuthenticationManager authenticationManager;
   private final LoginThrottle throttle;
@@ -48,7 +49,7 @@ class Logins {
   private final SecurityContextHolderStrategy contextHolder =
       SecurityContextHolder.getContextHolderStrategy();
 
-  Logins(
+  LoginService(
       UserDetailsService userDetailsService,
       PasswordEncoder passwordEncoder,
       LoginThrottle throttle,

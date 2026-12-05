@@ -1,4 +1,4 @@
-package com.niskora.common;
+package com.niskora.common.api;
 
 import java.util.ArrayList;
 import java.util.HashSet;

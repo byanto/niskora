@@ -3,7 +3,7 @@ package com.niskora.identity;
 import com.niskora.common.ChangedBy;
 import com.niskora.common.ExpectedVersion;
 import com.niskora.common.FieldProblem;
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * version it is based on, and is refused when the account has moved past it (ENG-87).
  */
 @Service
-class Users {
+class UserService {
 
   /** The shortest password a user may have. */
   static final int SHORTEST_PASSWORD = 8;
@@ -40,7 +40,7 @@ class Users {
   private final LoginThrottle throttle;
   private final Clock clock;
 
-  Users(
+  UserService(
       UserRepository repository,
       PasswordEncoder passwordEncoder,
       LoginThrottle throttle,
