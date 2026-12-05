@@ -59,9 +59,9 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
   - `agent` holds no business data. Each tool calls a public query interface, the same ones the screens use, and no module knows that `agent` exists ([ADR 0005](../adr/0005-the-agent-answers-through-fixed-tools-and-never-writes-sql.md)).
 - **ENG-17** Rules live in the domain layer of a module, where they are tested without Spring and without a database. A use case that grows slow to test is a sign that rules have leaked out of the domain layer.
 - **ENG-97** A module is built in layers, each named by its role (ENG-96). The choice is recorded in [ADR 0006](../adr/0006-modules-expose-concrete-services.md).
-  - **Domain** (classes with no role suffix): the rules, in plain Java. No `org.springframework` import, checked by an ArchUnit test. Rules are tested with plain JUnit (ENG-17). Entities may carry `jakarta.persistence` annotations: they are inert metadata, and an entity is still made with `new` in a plain test.
+  - **Domain** (classes with no role suffix): the rules, in plain Java. No `org.springframework` import, checked by an ArchUnit test on the classes in the module's base package. Rules are tested with plain JUnit (ENG-17). Entities may carry `jakarta.persistence` annotations: they are inert metadata, and an entity is still made with `new` in a plain test.
   - **Application** (`Service`): loads, asks the domain, saves, and holds the transaction. It holds no rule of its own.
-  - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. A repository is one package-private interface extending `JpaRepository`.
+  - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. Edge code with no role suffix, such as a `LoggedInUser` that implements Spring Security's `UserDetails`, lives in a sub-package (`identity.security`), which the ArchUnit test does not check. A repository is one package-private interface extending `JpaRepository`.
   - **What other modules see:** the public `Service` classes and domain types in the module's base package, and the shared helpers in `common.api`, a named interface. Everything else is package-private or in a sub-package, and Spring Modulith fails the build on a reach inside (ENG-43).
   - **Interfaces** only where there is more than one implementation, which in practice means systems outside niskora: `ObjectStorage` today, the AI provider later (ENG-34). No use case interface per operation, no repository port.
 - **ENG-18** Pricing becomes its own module `pricing` after v1, depending only on `catalogue`. v1 creates nothing for it, not even an empty module.
@@ -154,7 +154,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
 
   An implementation of an interface for an outside system is named after its technology and the interface, `S3ObjectStorage`, and lives in a sub-package. A nested type takes the role of its enclosing class.
 
-  An HTTP `Request` and the input of a service operation are different things. The first is the API contract at the edge; the second is an in-process call between modules in domain words (ENG-16). `NamingRulesTest` fails the build when a class with no role suffix depends on Spring.
+  An HTTP `Request` and the input of a service operation are different things. The first is the API contract at the edge; the second is an in-process call between modules in domain words (ENG-16). `NamingRulesTest` fails the build when a class with no role suffix in a module's base package depends on Spring. Edge code with no role suffix, such as `common.api`, `identity.security` or `common.storage`, lives in a sub-package, which the test does not check.
 
 _Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 

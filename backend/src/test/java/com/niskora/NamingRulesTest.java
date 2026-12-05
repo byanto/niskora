@@ -10,7 +10,10 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** A class that uses Spring carries a role suffix, so its name says what it is for (ENG-96). */
+/**
+ * A class with no role suffix in a module's base package is plain code and uses no Spring. Edge
+ * code with no role suffix lives in a sub-package, which this test does not check (ENG-96).
+ */
 class NamingRulesTest {
 
   private static final List<String> ROLE_SUFFIXES =
@@ -69,7 +72,8 @@ class NamingRulesTest {
         .dependOnClassesThat()
         .resideInAPackage("org.springframework..")
         .because(
-            "a class with no role suffix is plain code, and Spring code carries its role (ENG-96)")
+            "a class with no role suffix in a module's base package is plain code; edge code lives in a"
+                + " sub-package (ENG-96)")
         .check(PRODUCTION);
   }
 }
