@@ -9,7 +9,7 @@ and the branch.
 ```
 Review the branch [BRANCH] of this repository, which implements GitHub issue
 #[ISSUE]. Read the issue and its comments with `gh issue view [ISSUE] --comments`,
-the plan in docs/plans/ that names the issue, CLAUDE.md, and the spec sections the
+the plan in docs/plans/ that names the issue, AGENTS.md, and the spec sections the
 issue cites in docs/spec/. Review only the diff `git diff main...[BRANCH]` and the
 files it touches. Leave samples/ and any secrets file unread.
 
@@ -24,6 +24,6 @@ For each finding give:
 - how to show it: a test that would fail today, or the lines that prove it.
 
 Rank the findings by severity. Say "Unsure" for anything you could not check,
-and why. Leave out style preferences the repository's formatter or CLAUDE.md
+and why. Leave out style preferences the repository's formatter or AGENTS.md
 already settles.
 ```
