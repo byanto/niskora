@@ -23,9 +23,9 @@
     <spring-modulith.version>2.1.2</spring-modulith.version>
     <spring-ai.version>2.0.2</spring-ai.version>
     <!-- Build guard rails (ENG-49). Renovate keeps them current (ENG-52). -->
-    <error-prone.version>2.52.0</error-prone.version>
+    <error-prone.version>2.54.0</error-prone.version>
     <nullaway.version>0.14.4</nullaway.version>
-    <spotless.version>3.11.0</spotless.version>
+    <spotless.version>3.12.0</spotless.version>
     <google-java-format.version>2.0.0</google-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
     <!-- 3.2.0 is built on Spring Boot 4.1.2, the version in ENG-2. -->
@@ -35,7 +35,7 @@
     <!-- Extended by the surefire argLine below; a coverage agent can add to it too. -->
     <argLine/>
     <!-- Object Storage client. 2.59.1 was released 2026-11-13. -->
-    <aws-sdk.version>2.59.1</aws-sdk.version>
+    <aws-sdk.version>2.61.4</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
