@@ -1,10 +1,10 @@
 # Second Review Prompt
 
-The ticket flow's second final review comes from a model of another family: Gemini, in Antigravity,
-on the strongest Gemini model it offers. Every other reviewer in the flow is Claude, and a second
-family catches different blind spots. The maintainer runs it by hand after `code-review`, with the
-branch checked out, and pastes Gemini's answer back into the run session. Fill in the issue number
-and the branch.
+The ticket flow's second final review comes from a model of another family: OpenAI Codex or Gemini,
+on the strongest reasoning model it offers. Every other reviewer in the flow is Claude, and a second
+family catches different blind spots. The maintainer runs it after `code-review` with the branch
+checked out, posting the report on the pull request or pasting it into the run session. Fill in the
+issue number and the branch.
 
 ```
 Review the branch [BRANCH] of this repository, which implements GitHub issue
