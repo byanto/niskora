@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: process.env.CI === undefined ? "list" : [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:8000",
+    // Measure the toast's contrast at full opacity. A scan during its fade can fail mid-frame.
+    reducedMotion: "reduce",
     trace: "retain-on-failure",
   },
   // Screens are designed at 1280 px and wider (FE-106).
