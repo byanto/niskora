@@ -36,7 +36,7 @@ jobs:
       # Without the label a breaking change fails the check. With it the changes are still listed.
       # The document never leaves CI: no upload for a review page and no comment on the PR.
       - if: steps.base.outputs.exists == 'true'
-        uses: oasdiff/oasdiff-action/breaking@0546e2ebdc9d3589d594cfcef445c61ca02cabf1 # v0.2.0
+        uses: oasdiff/oasdiff-action/breaking@3fe3c9d05cf99c7b9e85983096bba7cfada9d1d9 # v0.2.8
         with:
           base: origin/${{ github.base_ref }}:docs/api/openapi.yaml
           revision: docs/api/openapi.yaml
