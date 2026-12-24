@@ -16,7 +16,8 @@ test("add a user, who then logs in with their own account", async ({ page }) => 
     password: "added user password",
   };
 
-  await page.goto("/users");
+  // Start with the first account, then put new users on page one even on a reused stack.
+  await page.goto("/users?sort=createdAt");
   await expect(page.getByRole("heading", { level: 1, name: "Log in" })).toBeVisible();
   await logIn(page, account.loginName, account.password);
 
@@ -24,6 +25,11 @@ test("add a user, who then logs in with their own account", async ({ page }) => 
   await expect(page.getByRole("cell", { name: account.fullName, exact: true })).toBeVisible();
   await expectNoAxeViolations(page);
 
+  await page.getByRole("button", { name: "Added", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Added" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
   await page.getByRole("button", { name: "Add user" }).click();
   const dialog = page.getByRole("dialog", { name: "Add user" });
   await dialog.getByLabel("Full name").fill(added.fullName);

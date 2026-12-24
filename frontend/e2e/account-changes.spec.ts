@@ -18,15 +18,23 @@ test("reset a password, disable and enable an account, and change your own passw
     fullName: `Changed Journey User ${String(Date.now())}`,
   };
 
-  await page.goto("/users");
+  // On a reused stack the first account and the newest one can be many pages apart.
+  await page.goto("/users?sort=createdAt");
   await logIn(page, account.loginName, account.password);
   await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
 
   // The journey's own row offers no change to itself.
-  const own = page.getByRole("row").filter({ hasText: account.loginName });
+  const own = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: account.loginName, exact: true }),
+  });
   await expect(own.getByText("You")).toBeVisible();
   await expect(own.getByRole("button")).toHaveCount(0);
 
+  await page.getByRole("button", { name: "Added", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Added" })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
   await page.getByRole("button", { name: "Add user" }).click();
   const add = page.getByRole("dialog", { name: "Add user" });
   await add.getByLabel("Full name").fill(other.fullName);
@@ -35,7 +43,9 @@ test("reset a password, disable and enable an account, and change your own passw
   await add.getByRole("button", { name: "Add user" }).click();
   await expect(add).toBeHidden();
 
-  const row = page.getByRole("row").filter({ hasText: other.loginName });
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("cell", { name: other.loginName, exact: true }),
+  });
   await row.getByRole("button", { name: "Reset password" }).click();
   const reset = page.getByRole("dialog", { name: `Reset password for ${other.fullName}` });
   await reset.getByLabel("New password").fill("their reset password");
