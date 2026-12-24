@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.niskora.DatabaseTest;
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;

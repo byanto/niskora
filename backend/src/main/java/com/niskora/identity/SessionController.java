@@ -1,6 +1,7 @@
 package com.niskora.identity;
 
 import com.niskora.common.WithoutIdempotencyKey;
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -27,16 +28,16 @@ class SessionController {
 
   static final String PATH = "/api/identity/session";
 
-  private final Logins logins;
+  private final LoginService logins;
 
-  SessionController(Logins logins) {
+  SessionController(LoginService logins) {
     this.logins = logins;
   }
 
   /** Who is logged in. Nobody is a 401, like any other call without a session. */
   @GetMapping
-  Session currentSession(@AuthenticationPrincipal LoggedInUser user) {
-    return Session.of(user);
+  SessionResponse currentSession(@AuthenticationPrincipal LoggedInUser user) {
+    return SessionResponse.of(user);
   }
 
   /**
@@ -46,11 +47,11 @@ class SessionController {
   @PostMapping
   @WithoutIdempotencyKey(
       "A repeat only starts a fresh session, and a replayed answer would hand out its cookie again.")
-  Session logIn(
+  SessionResponse logIn(
       @Valid @RequestBody LoginRequest login,
       HttpServletRequest request,
       HttpServletResponse response) {
-    return Session.of(logins.logIn(login.loginName(), login.password(), request, response));
+    return SessionResponse.of(logins.logIn(login.loginName(), login.password(), request, response));
   }
 
   /** Logs out: the session ends. Logging out without a session is a 401. */
@@ -63,15 +64,16 @@ class SessionController {
   record LoginRequest(@NotBlank String loginName, @NotBlank String password) {}
 
   /** The session of the logged-in user. */
-  record Session(SessionUser user) {
+  record SessionResponse(SessionUserResponse user) {
 
-    static Session of(LoggedInUser user) {
-      return new Session(new SessionUser(user.id(), user.loginName(), user.fullName()));
+    static SessionResponse of(LoggedInUser user) {
+      return new SessionResponse(
+          new SessionUserResponse(user.id(), user.loginName(), user.fullName()));
     }
   }
 
   /**
    * The logged-in user: the login name they log in with and their full name, which the app shows.
    */
-  record SessionUser(UUID id, String loginName, String fullName) {}
+  record SessionUserResponse(UUID id, String loginName, String fullName) {}
 }

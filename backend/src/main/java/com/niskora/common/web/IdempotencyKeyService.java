@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
  * statement but the hourly clean-up runs in the transaction of the request that sent the key, so a
  * key, the request's work and its answer commit together or not at all.
  */
-class IdempotencyKeys {
+class IdempotencyKeyService {
 
   static final Duration KEPT = Duration.ofHours(24);
 
@@ -30,7 +30,7 @@ class IdempotencyKeys {
   private final JsonMapper json;
   private final Clock clock;
 
-  IdempotencyKeys(JdbcClient jdbc, JsonMapper json, Clock clock) {
+  IdempotencyKeyService(JdbcClient jdbc, JsonMapper json, Clock clock) {
     this.jdbc = jdbc;
     this.json = json;
     this.clock = clock;

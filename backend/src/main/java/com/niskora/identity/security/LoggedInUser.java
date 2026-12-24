@@ -1,4 +1,4 @@
-package com.niskora.identity;
+package com.niskora.identity.security;
 
 import java.io.Serial;
 import java.util.Collection;
@@ -13,7 +13,7 @@ import org.springframework.security.core.userdetails.UserDetails;
  * The user a session belongs to, as Spring Security keeps it in the session. The password hash is
  * there only while the login is checked, and is erased once it has been.
  */
-final class LoggedInUser implements UserDetails, CredentialsContainer {
+public final class LoggedInUser implements UserDetails, CredentialsContainer {
 
   @Serial private static final long serialVersionUID = 1L;
 
@@ -23,7 +23,7 @@ final class LoggedInUser implements UserDetails, CredentialsContainer {
   private final boolean enabled;
   private @Nullable String passwordHash;
 
-  LoggedInUser(
+  public LoggedInUser(
       UUID id, String loginName, String fullName, boolean enabled, @Nullable String passwordHash) {
     this.id = id;
     this.loginName = loginName;
@@ -32,20 +32,15 @@ final class LoggedInUser implements UserDetails, CredentialsContainer {
     this.passwordHash = passwordHash;
   }
 
-  static LoggedInUser of(User user) {
-    return new LoggedInUser(
-        user.id(), user.loginName(), user.fullName(), !user.isDisabled(), user.passwordHash());
-  }
-
-  UUID id() {
+  public UUID id() {
     return id;
   }
 
-  String loginName() {
+  public String loginName() {
     return loginName;
   }
 
-  String fullName() {
+  public String fullName() {
     return fullName;
   }
 
@@ -67,7 +62,7 @@ final class LoggedInUser implements UserDetails, CredentialsContainer {
 
   /**
    * Whether the account was enabled when it logged in (PLT-20). A session that outlives it being
-   * disabled is ended by {@link DisabledAccountFilter}.
+   * disabled is ended by {@code DisabledAccountFilter}.
    */
   @Override
   public boolean isEnabled() {

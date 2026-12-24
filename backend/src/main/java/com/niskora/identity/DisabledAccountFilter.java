@@ -1,5 +1,6 @@
 package com.niskora.identity;
 
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

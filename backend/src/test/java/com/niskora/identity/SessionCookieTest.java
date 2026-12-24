@@ -24,7 +24,7 @@ class SessionCookieTest {
 
   @LocalServerPort int port;
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   @Test
   void theSessionCookieIsSecureHttpOnlyAndLaxAndTheCsrfCookieIsReadable() {

@@ -1,6 +1,6 @@
 package com.niskora.common.web;
 
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.webmvc.error.ErrorController;

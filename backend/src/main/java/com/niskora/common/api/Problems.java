@@ -1,5 +1,7 @@
-package com.niskora.common;
+package com.niskora.common.api;
 
+import com.niskora.common.ChangedBy;
+import com.niskora.common.FieldProblem;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;

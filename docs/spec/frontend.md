@@ -140,8 +140,29 @@ _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskor
   | `test/` | the test setup: the fake network, rendering a route and the axe check |
 
 - **FE-50** A lint rule forbids one feature from importing another feature's internals.
+- **FE-112** The name says the role, and domain names come from [`GLOSSARY.md`](../../GLOSSARY.md). A file or an export is named as follows:
 
-_Sources: [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26)._
+  | Name | Means | Example |
+  | --- | --- | --- |
+  | `features/<module>/` | one folder per backend module, used by others only through its `index.ts` (FE-50) | `features/imports/` |
+  | `<Thing>Screen` | the whole page a route shows | `UsersScreen`, `ImportReportScreen` |
+  | `<Thing>Dialog`, `<Thing>Badge` | a dialog, a status badge | `AddUserDialog`, `FreshnessBadge` |
+  | `<Thing>.tsx` in PascalCase | a file that exports one component, named after it | `UsersScreen.tsx` |
+  | `<module or thing>.ts` in camelCase | a file of types, queries and calls for one subject | `users.ts`, `session.ts` |
+  | `ui/<name>.tsx` in kebab-case | a shared building block, named as the shadcn CLI writes it | `ui/action-failed.tsx` |
+  | `<thing>Query` / `<things>Query` | TanStack Query options for one item / a list | `userQuery`, `usersQuery` |
+  | `all<Things>Key` | the cache key prefix to invalidate after a change | `allUsersKey` |
+  | `<thing>Search` | the zod schema of a screen's URL search parameters (FE-41) | `usersSearch` |
+  | a verb | a call that changes something on the backend | `addUser`, `resetPassword` |
+  | `use<Thing>` | a React hook | `useAccountChange` |
+  | `<Thing>Id` | a branded id (FE-44) | `UserId` |
+  | no suffix, in a `.ts` file | a domain type or the input of a call, taken from the generated schema where there is one and wrapped in its feature's `.ts` file, which no component imports directly; also a type or value of the subject, such as a sort field list | `User`, `NewUser`, `AccountChange`, `UsersSearch` |
+  | no suffix, in a `.tsx` file | a component that is not a screen, dialog or badge, or a type that the component takes | `Shell`, `Sidebar`, `ChangeProblem`, `RestockLevel` |
+  | `<Thing>.test.ts` / `.test.tsx` | the test of the file of the same name, or of a flow that spans files, named after the flow | `UsersScreen.test.tsx`, `Session.test.tsx`, `ui/screen-states.test.tsx` |
+
+  "No suffix means a domain type" holds only for a name in a `.ts` file. A `.tsx` component may have no role suffix. `app/` follows the table, and its `router.tsx` is the one camelCase `.tsx` file because it exports a function and no component. A hook's file is named after the hook, as in `useAccountChange.ts`. `routes/` files are named as TanStack Router file routes require (`__root.tsx`, `_shell.tsx`, `login.tsx`) and `routeTree.gen.ts` is generated. `main.tsx`, `index.css` and `vite-env.d.ts` are the Vite entry files. `lib/` holds helpers named for their subject (`format.ts`, `problem.ts`), and `lib/api/schema.d.ts` is generated. `test/` holds the test setup, named for what each file sets up. `lib/i18n/en/<module>.ts` holds each module's text. `app/`, `routes/`, `lib/` and `test/` hold what FE-49 says they hold.
+
+_Sources: [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 
 ## 5. Conventions on every screen
 

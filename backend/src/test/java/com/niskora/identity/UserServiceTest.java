@@ -3,7 +3,7 @@ package com.niskora.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.niskora.DatabaseTest;
-import com.niskora.identity.Users.UserRefusedException;
+import com.niskora.identity.UserService.UserRefusedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -25,11 +25,11 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @DatabaseTest
-class UsersTest {
+class UserServiceTest {
 
   private static final String PASSWORD = "correct horse battery";
 
-  @Autowired Users users;
+  @Autowired UserService users;
 
   @Autowired UserRepository repository;
 

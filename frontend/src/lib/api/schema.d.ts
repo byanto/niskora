@@ -171,10 +171,10 @@ export interface components {
         PasswordResetRequest: {
             password: string;
         };
-        Session: {
-            user: components["schemas"]["SessionUser"];
+        SessionResponse: {
+            user: components["schemas"]["SessionUserResponse"];
         };
-        SessionUser: {
+        SessionUserResponse: {
             fullName: string;
             /** Format: uuid */
             id: string;
@@ -244,7 +244,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Session"];
+                    "application/json": components["schemas"]["SessionResponse"];
                 };
             };
         };
@@ -268,7 +268,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Session"];
+                    "application/json": components["schemas"]["SessionResponse"];
                 };
             };
         };

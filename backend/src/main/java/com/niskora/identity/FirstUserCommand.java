@@ -1,6 +1,6 @@
 package com.niskora.identity;
 
-import com.niskora.identity.Users.UserRefusedException;
+import com.niskora.identity.UserService.UserRefusedException;
 import java.io.BufferedReader;
 import java.io.Console;
 import java.io.IOException;
@@ -42,16 +42,16 @@ public final class FirstUserCommand implements ApplicationRunner, ExitCodeGenera
     String read();
   }
 
-  private final Users users;
+  private final UserService users;
   private final PasswordReader passwordReader;
   private int exitCode;
 
   @Autowired
-  FirstUserCommand(Users users) {
+  FirstUserCommand(UserService users) {
     this(users, FirstUserCommand::readPassword);
   }
 
-  FirstUserCommand(Users users, PasswordReader passwordReader) {
+  FirstUserCommand(UserService users, PasswordReader passwordReader) {
     this.users = users;
     this.passwordReader = passwordReader;
   }

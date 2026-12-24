@@ -1,7 +1,7 @@
 package com.niskora.common.web;
 
 import com.niskora.common.ExpectedVersion;
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;

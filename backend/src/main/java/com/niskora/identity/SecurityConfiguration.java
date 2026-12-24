@@ -1,6 +1,7 @@
 package com.niskora.identity;
 
-import com.niskora.common.Problems;
+import com.niskora.common.api.Problems;
+import com.niskora.identity.security.LoggedInUser;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -141,7 +142,13 @@ class SecurityConfiguration {
     return loginName ->
         users
             .findByLoginName(loginName)
-            .map(LoggedInUser::of)
+            .map(user ->
+                new LoggedInUser(
+                    user.id(),
+                    user.loginName(),
+                    user.fullName(),
+                    !user.isDisabled(),
+                    user.passwordHash()))
             .orElseThrow(() -> new UsernameNotFoundException("No user has this login name."));
   }
 
