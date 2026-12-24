@@ -129,7 +129,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
 
 - **ENG-46** `main` is protected: no direct pushes, pull requests only, and every check green.
 - **ENG-47** The checks are: the backend build with all four test layers, module verification, the frontend type check, lint and tests, the Playwright suite, a build of both Docker images without pushing them, the pull request title check, the OpenAPI drift check (ENG-89) and the breaking-change check (ENG-91).
-- **ENG-48** There are no git hooks. CI is the only gate, and the project `CLAUDE.md` tells agents to run the local gate before pushing.
+- **ENG-48** There are no git hooks. CI is the only gate. The project `AGENTS.md` tells agents to run the local checks in [verification.md](../agents/verification.md) before pushing. `CLAUDE.md` imports the same instructions.
 
 _Sources: [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14), [API conventions](https://github.com/byanto/niskora/issues/30)._
 

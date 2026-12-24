@@ -6,7 +6,7 @@ BigSeller syncs orders and stock across marketplaces and does that well. It does
 
 ## The business it is built for
 
-niskora is built for one real business, mine, and used by the people who run it every day:
+I'm building niskora for the people who run my business every day.
 
 - 12 marketplace stores (Shopee, Lazada, TikTok Shop, Blibli) plus manual orders
 - more than 10,000 active Merchant SKUs
@@ -15,7 +15,7 @@ niskora is built for one real business, mine, and used by the people who run it 
 
 Today the knowledge needed to run it is spread over BigSeller, several Google Sheets and people's heads. niskora is where it comes together.
 
-## What v1 does
+## What's planned for v1
 
 1. **Import foundation.** A person uploads BigSeller's Excel exports (orders, inventory, stock movements, the Merchant SKU list). niskora turns them into a clean catalogue, order history and stock history, and reports exactly what each import changed. BigSeller has no free API, so there is no scraping and no automation; data up to a day old is fine.
 2. **Restock advice and purchase orders.** For every Single SKU: whether to reorder now and how many, from a sales rate that leaves out stockout days and campaign days, with the working shown on every line. Advice becomes a purchase order per supplier, with printable documents, and received quantities are read back from BigSeller's stock movements.
@@ -26,7 +26,9 @@ niskora complements BigSeller and never replaces it. BigSeller stays the source 
 
 ## Status
 
-In progress. The design for v1 is nearly complete and the implementation is starting.
+You can log in, manage users and change your password. The backend can store original files in Object Storage. The Imports screen is still a placeholder.
+
+Next in the [build order](docs/spec/build-order.md) is the [Merchant SKU list import](https://github.com/byanto/niskora/issues/84). It will let you upload a BigSeller export and read a report of what changed.
 
 - The domain language is settled in [`GLOSSARY.md`](GLOSSARY.md).
 - Architecture decisions are recorded in [`docs/adr/`](docs/adr/).
@@ -34,7 +36,7 @@ In progress. The design for v1 is nearly complete and the implementation is star
 
 ## How it is built
 
-- **Java 25, Spring Boot 4, Spring Modulith.** One modular monolith, no microservices. Nine modules with one-way dependencies: `catalogue`, `orders`, `stock`, `imports`, `purchasing`, `restock`, `locations`, `agent`, `identity`.
+- **Java 25, Spring Boot 4, Spring Modulith.** The modular monolith currently has two modules, `common` and `identity`. The [module diagram](docs/modules/components.puml) is generated from the code.
 - **PostgreSQL 18**, one schema per module and no foreign keys across schemas ([ADR 0003](docs/adr/0003-one-database-schema-per-module.md)). Plain SQL, forward-only Flyway migrations.
 - **Tests against the real database.** Use case tests run on real PostgreSQL, with no mocked or fake repositories ([ADR 0002](docs/adr/0002-use-case-tests-run-against-real-postgresql.md)).
 - **React** frontend as a separate app, with an OpenAPI contract generated from the backend.
@@ -45,6 +47,8 @@ When a technical choice has to be made, development cost gets little weight. Qua
 ## Running it locally
 
 You need Docker, JDK 25 and Node 24 with Corepack (for pnpm).
+
+Before running frontend commands on the host, run `corepack enable` once and `pnpm install --frozen-lockfile` in `frontend/`.
 
 - `docker compose up --build` starts PostgreSQL 18, the backend, Caddy and RustFS, the S3-compatible Object Storage. A one-shot job makes its `niskora-uploads` bucket. Open <http://localhost:8000>. `compose.override.yaml`, which Compose loads on its own, adds the development passwords, the Object Storage settings and the ports, all bound to this machine: 8000 for the app, 8080 and 8081 for the Vite dev server, 5432 for a database client, 9000 for RustFS's S3 API and 9001 for its console, <http://localhost:9001>.
 - The first account is made by a command in the backend container, which asks for its password: `docker compose exec backend java -jar app.jar create-first-user --login-name=<login name> --full-name="<full name>"`. It refuses once any account exists. Every later account is added on the Users screen.

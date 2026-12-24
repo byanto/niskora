@@ -41,7 +41,7 @@ The module dependencies are in [engineering.md](engineering.md). A module is cre
 - The repository scaffold, on the newest Spring Boot 4 release that Spring Modulith and Spring AI both support that day, with the exact versions written into [engineering.md](engineering.md) (ENG-2): `backend/` on Maven, `frontend/` on Vite with pnpm, and the Compose stack, as in [engineering.md](engineering.md).
 - The merge gate in CI with every check, the protected `main` branch, the weekly dependency updates and the first migration.
 - The `common` and `identity` modules: login, the session, the Users screen (adding, resetting a password, disabling and enabling) and changing your own password, as in [platform.md](platform.md).
-- The frontend shell with its sidebar, the design tokens, `docs/design.md`, `frontend/CLAUDE.md`, the fixed loading, empty and error states, and the translation setup, as in [frontend.md](frontend.md).
+- The frontend shell with its sidebar, the design tokens, `docs/design.md`, `frontend/AGENTS.md`, the fixed loading, empty and error states, and the translation setup, as in [frontend.md](frontend.md).
 - The image build on merge, the health path and the structured logs: what an installation relies on, as in [platform.md](platform.md).
 
 **Done when.**
