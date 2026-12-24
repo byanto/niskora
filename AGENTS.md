@@ -14,7 +14,7 @@ Run the local gate for what the change touches before pushing (`./mvnw verify` i
 - Issue tracker and triage: issues, specs, and `/wayfinder` maps live in GitHub Issues on `byanto/niskora` via `gh`. Read `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md` before reading, claiming, or updating issues.
 - Ticket flow: every ticket runs in two fresh sessions (a plan session, then a run session; never run a plan in the session that wrote it, and never auto-merge). Read `docs/agents/ticket-flow.md` before planning or executing a ticket.
 - Frontend rules: read `frontend/AGENTS.md` and `docs/design.md` before writing, testing, or restyling anything under `frontend/`.
-- Learning loop: follow `D:/github/byanto/brain/30-learning/learning-loop.md` so every architectural trade-off and non-trivial pattern remains interview-defensible.
+- Learning loop: follow `../brain/30-learning/learning-loop.md` in the maintainer's workspace so every architectural trade-off and non-trivial pattern remains interview-defensible.
 
 ## Skill overrides
 

@@ -318,6 +318,6 @@ _Sources: [Visual design: palette, typeface and density](https://github.com/byan
 The test layers, the Playwright journeys and the browser check by the coding agent are in [engineering.md](engineering.md). These rules add what is particular to screens.
 
 - **FE-110** Accessibility is checked with axe in the screen tests and in the Playwright journeys.
-- **FE-111** Build sessions may load the `frontend-ui-engineering` skill from `addyosmani/agent-skills`. A `frontend/CLAUDE.md` states the niskora rules that win over any skill: designed for desktop and not mobile first, no optimistic updates, Problem Details errors and no Storybook.
+- **FE-111** Build sessions may load the `frontend-ui-engineering` skill from `addyosmani/agent-skills`. [frontend/AGENTS.md](../../frontend/AGENTS.md) sets the rules that win over any skill. Design for desktop first, avoid optimistic updates, use Problem Details for errors and keep screen examples in tests without Storybook. `frontend/CLAUDE.md` imports those rules.
 
 _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26), [Visual design: palette, typeface and density](https://github.com/byanto/niskora/issues/32), [Engineering conventions: testing, CI and migrations](https://github.com/byanto/niskora/issues/14)._
