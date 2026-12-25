@@ -4,7 +4,7 @@
 
 **Goal:** `UserService` only loads, asks the domain, saves and holds the transaction, and the idempotency keys are a `Repository` and a `Worker`.
 
-**Architecture:** The user rules move onto domain types in `com.niskora.identity`: `User` decides who may reset, change or disable it, `NewUser` holds the creation rules, and `NewPassword` holds the length and the wrong-current-password rule. `IdempotencyKeyService` becomes a concrete JDBC class, `IdempotencyKeyRepository`, and its hourly clean-up becomes `IdempotencyKeyWorker`. This is a refactor: no caller of the API sees a difference.
+**Architecture:** The user rules move onto domain types in `com.niskora.identity`: `User` decides who may reset, change or disable it, and refuses by itself when a caller forgets to ask, `NewUser` holds the creation rules, and `NewPassword` holds the length and the wrong-current-password rule. `IdempotencyKeyService` becomes a concrete JDBC class, `IdempotencyKeyRepository`, and its hourly clean-up becomes `IdempotencyKeyWorker`. This is a refactor: no caller of the API sees a difference.
 
 **Tech Stack:** Java 25, Spring Boot 4.1, Spring Framework 7.0, Hibernate, JdbcClient, JUnit, AssertJ, Testcontainers with PostgreSQL 18.
 
@@ -120,7 +120,8 @@ These tests describe today's code, so they pass at once. Step 3 proves that they
 
 **Interfaces:**
 - Consumes: `Refusal`, `UserRefusedException` and `NewPassword` from Task 3.
-- Produces on `User`: `void checkPasswordResetBy(UUID by)`, `void checkPasswordChangeBy(UUID by)`, `void checkDisablingBy(UUID by)`. `setDisabled(boolean, UUID, Instant)` changes nothing when the account is already in that state.
+- Produces on `User`, the checks: `void checkPasswordResetBy(UUID by)`, `void checkPasswordChangeBy(UUID by)`, `void checkDisablingBy(UUID by)`.
+- Produces on `User`, the changes: `void resetPassword(String newHash, UUID by, Instant at)`, `void changePassword(String newHash, UUID by, Instant at)`, `void disable(UUID by, Instant at)`, `void enable(UUID by, Instant at)`. The first three call their own check before anything else, so no caller can skip the rule. `disable` and `enable` change nothing when the account is already in that state. `setPasswordHash` and `setDisabled` go: `User` has no open setter left.
 - Produces on `NewPassword`: `void checkForReset()` (field `password`) and `void checkForChange(boolean currentPasswordIsRight)` (fields `currentPassword`, then `newPassword`). Each throws one `UserRefusedException` with every refusal.
 
 - [ ] **Step 1: Write the failing `UserTest`,** with users made by `new User(...)`.
@@ -128,14 +129,17 @@ These tests describe today's code, so they pass at once. Step 3 proves that they
   - `aUserChangesOnlyTheirOwnPassword`: code `CAN_ONLY_CHANGE_OWN_PASSWORD`, "A user changes only their own password; another user's is reset." Their own id passes.
   - `nobodyDisablesTheirOwnAccount`: code `CANNOT_DISABLE_OWN_ACCOUNT`, "Nobody can disable their own account." Another user's id passes.
   - `disablingRecordsWhoDidItAndWhen`: `isDisabled()`, `changedBy()` and `changedAt()`.
-  - `disablingADisabledAccountKeepsWhoDisabledItAndWhen`: a second `setDisabled(true, ...)` by someone else, later, leaves `changedBy()` and `changedAt()` as they were.
+  - `disablingADisabledAccountKeepsWhoDisabledItAndWhen`: a second `disable` by someone else, later, leaves `changedBy()` and `changedAt()` as they were.
+  - `enablingAnEnabledAccountKeepsWhoChangedItAndWhen`: the same for `enable`.
+  - `aNewPasswordRecordsWhoSetItAndWhen`: after `resetPassword` by another user, and after `changePassword` by the user, `passwordHash()`, `changedBy()` and `changedAt()` are the new ones.
+  - `aRefusedChangeLeavesTheAccountAsItWas`: with no check called first, `resetPassword` and `disable` by the user, and `changePassword` by someone else, each throw the code of their rule. `passwordHash()`, `isDisabled()`, `changedBy()` and `changedAt()` stay as they were.
 - [ ] **Step 2: Add the failing `NewPasswordTest` cases.**
   - `aWrongCurrentPasswordAndAShortNewOneAreRefusedAtOnce`: `WRONG_PASSWORD` on `currentPassword` ("The current password is wrong."), then `TOO_SHORT` on `newPassword`.
   - `aRightCurrentPasswordAndALongEnoughNewOneAreAccepted`.
   - `aResetToAShortPasswordIsRefused`: `TOO_SHORT` on `password`.
 - [ ] **Step 3: Run them.** `./mvnw test -Dtest='UserTest,NewPasswordTest'`. Expected: does not compile.
 - [ ] **Step 4: Implement the methods** and run again. Expected: PASS.
-- [ ] **Step 5: Make `UserService` ask them,** in the order Global Constraints gives. `throttle.succeeded` still runs when the current password is right, even if the new one is too short. `setDisabled` always calls `saveAndFlush`: Hibernate writes nothing for an unchanged user, so the version stays. `ExpectedVersion.matches` keeps deciding whether a version is stale, and the service keeps looking up who made the latest change. `refuseIfAny` and `checkLength` go.
+- [ ] **Step 5: Make `UserService` ask them,** in the order Global Constraints gives. `throttle.succeeded` still runs when the current password is right, even if the new one is too short. The service still calls each own-account check first, although the change checks it again: the refusal must come before the version, the throttle and the hashing. `disable` and `enable` always call `saveAndFlush`: Hibernate writes nothing for an unchanged user, so the version stays. The service's private `setDisabled` goes. `ExpectedVersion.matches` keeps deciding whether a version is stale, and the service keeps looking up who made the latest change. `refuseIfAny` and `checkLength` go.
 - [ ] **Step 6: Run identity's tests.** `./mvnw test -Dtest='com.niskora.identity.*Test,NamingRulesTest'`. Expected: PASS, with no change to a test from Task 1.
 - [ ] **Step 7: Commit.** `git commit -m "refactor: move the rules for changing an account into the domain (ENG-17)"`
 
@@ -144,5 +148,5 @@ These tests describe today's code, so they pass at once. Step 3 proves that they
 **Files:** none expected.
 
 - [ ] **Step 1: Read what is left in `UserService`.** Each `if` or `throw` is one of these: the user does not exist, the version does not match, the throttle says wait, the current password matched, or the unique index was violated. Anything else is a rule still to move.
-- [ ] **Step 2: Check the names.** `grep -rn "IdempotencyKeyService\|SHORTEST_PASSWORD\|UserService.Refusal\|UserService.UserRefusedException" backend/src docs --include=*.java --include=*.md`, leaving out `docs/plans/`, finds nothing. `LoginService` is the only other `Service` in `identity`, and `common` has none.
+- [ ] **Step 2: Check the names.** `grep -rn "IdempotencyKeyService\|SHORTEST_PASSWORD\|setPasswordHash\|setDisabled\|UserService.Refusal\|UserService.UserRefusedException" backend/src docs --include=*.java --include=*.md`, leaving out `docs/plans/`, finds nothing. `LoginService` is the only other `Service` in `identity`, and `common` has none.
 - [ ] **Step 3: Run the gate.** `./mvnw verify` in `backend/`. Expected: BUILD SUCCESS, and `git status` shows no change to `docs/api/openapi.yaml`. Commit `docs/modules/` if it was regenerated.
