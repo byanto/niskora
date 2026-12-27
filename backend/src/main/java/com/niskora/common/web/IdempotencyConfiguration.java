@@ -24,21 +24,21 @@ class IdempotencyConfiguration implements WebMvcConfigurer {
 
   private static final String API = "/api/";
 
-  private final IdempotencyKeyService keys;
+  private final IdempotencyKeyRepository keys;
   private final PlatformTransactionManager transactions;
   private final JsonMapper json;
 
   IdempotencyConfiguration(
       JdbcClient jdbc, JsonMapper json, Clock clock, PlatformTransactionManager transactions) {
-    this.keys = new IdempotencyKeyService(jdbc, json, clock);
+    this.keys = new IdempotencyKeyRepository(jdbc, json, clock);
     this.transactions = transactions;
     this.json = json;
   }
 
-  /** The store, as a bean so its hourly clean-up is scheduled. */
+  /** The clean-up of the stored keys, as a bean so it is scheduled. */
   @Bean
-  IdempotencyKeyService idempotencyKeyService() {
-    return keys;
+  IdempotencyKeyWorker idempotencyKeyWorker() {
+    return new IdempotencyKeyWorker(keys);
   }
 
   /** Last in the chain, after Spring Security, so it knows who sent the request. */

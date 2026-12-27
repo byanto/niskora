@@ -2,17 +2,12 @@ package com.niskora.identity;
 
 import com.niskora.common.ChangedBy;
 import com.niskora.common.ExpectedVersion;
-import com.niskora.common.FieldProblem;
-import com.niskora.common.api.Problems;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,11 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 class UserService {
-
-  /** The shortest password a user may have. */
-  static final int SHORTEST_PASSWORD = 8;
-
-  private static final String LOGIN_NAME = "loginName";
 
   /** The unique index that keeps two users from sharing a login name, whatever its case. */
   private static final String LOGIN_NAME_KEY = "users_login_name_key";
@@ -58,67 +48,42 @@ class UserService {
   @Transactional
   UUID createFirstUser(String loginName, String fullName, String password) {
     repository.lockAgainstNewUsers();
-    if (repository.count() > 0) {
-      throw new UserRefusedException(
-          "FIRST_USER_EXISTS", "A user already exists, so this is not the first one.");
-    }
+    NewUser.checkFirst(repository.count());
     return create(loginName, fullName, password);
   }
 
-  /**
-   * Creates a user, or refuses with every rule the new user breaks at once: a login name that is
-   * not one word or is taken whatever its case, a blank full name, or a short password.
-   */
+  /** Creates a user, or refuses with every rule the new user breaks at once ({@link NewUser}). */
   @Transactional
   UUID create(String loginName, String fullName, String password) {
-    String login = loginName.strip();
-    String name = fullName.strip();
-    List<Refusal> refusals = new ArrayList<>();
-    if (login.isEmpty()) {
-      refusals.add(
-          new Refusal(LOGIN_NAME, FieldProblem.REQUIRED, "The login name must not be blank."));
-    } else if (login.chars().anyMatch(Character::isWhitespace)) {
-      refusals.add(new Refusal(LOGIN_NAME, "MUST_BE_ONE_WORD", "The login name must be one word."));
-    } else if (repository.findByLoginName(login).isPresent()) {
-      refusals.add(loginNameTaken(login));
-    }
-    if (name.isEmpty()) {
-      refusals.add(
-          new Refusal("fullName", FieldProblem.REQUIRED, "The full name must not be blank."));
-    }
-    checkLength("password", password, refusals);
-    refuseIfAny(refusals);
+    NewUser newUser = new NewUser(loginName, fullName, new NewPassword(password));
+    newUser.check(() -> repository.findByLoginName(newUser.loginName()).isPresent());
     User user =
-        new User(UUID.randomUUID(), login, name, passwordEncoder.encode(password), clock.instant());
+        new User(
+            UUID.randomUUID(),
+            newUser.loginName(),
+            newUser.fullName(),
+            passwordEncoder.encode(newUser.password().text()),
+            clock.instant());
     try {
       return repository.saveAndFlush(user).id();
     } catch (DataIntegrityViolationException failed) {
       // Another user took the login name since the check above.
       if (failed.getCause() instanceof ConstraintViolationException violation
           && LOGIN_NAME_KEY.equals(violation.getConstraintName())) {
-        throw new UserRefusedException(List.of(loginNameTaken(login)));
+        throw newUser.loginNameTakenException();
       }
       throw failed;
     }
   }
 
-  /**
-   * Gives another user's account a new password (PLT-16). A user cannot reset their own: changing
-   * it asks for the current one (PLT-17).
-   */
+  /** Gives another user's account a new password ({@link User#resetPassword}). */
   @Transactional
   User resetPassword(UUID id, ExpectedVersion version, String password, UUID by) {
     User user = forChange(id);
-    if (id.equals(by)) {
-      throw new UserRefusedException(
-          "CANNOT_RESET_OWN_PASSWORD",
-          "A user changes their own password, giving the current one.");
-    }
+    user.checkPasswordResetBy(by);
     checkVersion(user, version);
-    List<Refusal> refusals = new ArrayList<>();
-    checkLength("password", password, refusals);
-    refuseIfAny(refusals);
-    user.setPasswordHash(passwordEncoder.encode(password), by, now());
+    new NewPassword(password).checkForReset();
+    user.resetPassword(passwordEncoder.encode(password), by, now());
     return repository.saveAndFlush(user);
   }
 
@@ -131,56 +96,38 @@ class UserService {
   User changeOwnPassword(
       UUID id, ExpectedVersion version, String currentPassword, String newPassword, UUID by) {
     User user = forChange(id);
-    if (!id.equals(by)) {
-      throw new UserRefusedException(
-          "CAN_ONLY_CHANGE_OWN_PASSWORD",
-          "A user changes only their own password; another user's is reset.");
-    }
+    user.checkPasswordChangeBy(by);
     checkVersion(user, version);
     Optional<Duration> wait = throttle.attempt(user.loginName());
     if (wait.isPresent()) {
       throw new SlowedDownException(wait.get());
     }
-    List<Refusal> refusals = new ArrayList<>();
-    if (passwordEncoder.matches(currentPassword, user.passwordHash())) {
+    boolean currentPasswordIsRight = passwordEncoder.matches(currentPassword, user.passwordHash());
+    if (currentPasswordIsRight) {
       throttle.succeeded(user.loginName());
-    } else {
-      refusals.add(
-          new Refusal("currentPassword", "WRONG_PASSWORD", "The current password is wrong."));
     }
-    checkLength("newPassword", newPassword, refusals);
-    refuseIfAny(refusals);
-    user.setPasswordHash(passwordEncoder.encode(newPassword), by, now());
+    new NewPassword(newPassword).checkForChange(currentPasswordIsRight);
+    user.changePassword(passwordEncoder.encode(newPassword), by, now());
     return repository.saveAndFlush(user);
   }
 
-  /**
-   * Disables another user's account (PLT-20): it cannot log in, and its open sessions end at once,
-   * on their next request. Nobody can disable their own, so at least one account can always log in.
-   * An account already disabled is left as it is.
-   */
+  /** Disables another user's account ({@link User#disable}). */
   @Transactional
   User disable(UUID id, ExpectedVersion version, UUID by) {
     User user = forChange(id);
-    if (id.equals(by)) {
-      throw new UserRefusedException(
-          "CANNOT_DISABLE_OWN_ACCOUNT", "Nobody can disable their own account.");
-    }
-    return setDisabled(user, version, true, by);
+    user.checkDisablingBy(by);
+    checkVersion(user, version);
+    user.disable(by, now());
+    // Hibernate writes nothing for an unchanged user, so its version stays.
+    return repository.saveAndFlush(user);
   }
 
-  /** Enables a disabled account, so it can log in again (PLT-16). */
+  /** Enables a disabled account ({@link User#enable}). */
   @Transactional
   User enable(UUID id, ExpectedVersion version, UUID by) {
-    return setDisabled(forChange(id), version, false, by);
-  }
-
-  private User setDisabled(User user, ExpectedVersion version, boolean disabled, UUID by) {
+    User user = forChange(id);
     checkVersion(user, version);
-    if (user.isDisabled() == disabled) {
-      return user;
-    }
-    user.setDisabled(disabled, by, now());
+    user.enable(by, now());
     return repository.saveAndFlush(user);
   }
 
@@ -205,69 +152,9 @@ class UserService {
     throw new VersionMismatchException(user.changedAt(), changedBy);
   }
 
-  /** Refuses with every rule the request's fields break at once, when they break any (ENG-82). */
-  private static void refuseIfAny(List<Refusal> refusals) {
-    if (!refusals.isEmpty()) {
-      throw new UserRefusedException(refusals);
-    }
-  }
-
-  private static void checkLength(String field, String password, List<Refusal> refusals) {
-    if (password.length() < SHORTEST_PASSWORD) {
-      refusals.add(
-          new Refusal(
-              field,
-              "TOO_SHORT",
-              "The password must be at least " + SHORTEST_PASSWORD + " characters long."));
-    }
-  }
-
   /** Now, to the microsecond PostgreSQL keeps, so a change answers what a later read does. */
   private Instant now() {
     return clock.instant().truncatedTo(ChronoUnit.MICROS);
-  }
-
-  private static Refusal loginNameTaken(String loginName) {
-    return new Refusal(
-        LOGIN_NAME, "LOGIN_NAME_TAKEN", "The login name " + loginName + " is taken.");
-  }
-
-  /** A rule a new user's field breaks: the field, its stable code (ENG-82) and why, in English. */
-  record Refusal(String field, String code, String message) {}
-
-  /**
-   * A user that cannot be created or changed, with why. A refusal about the request's fields names
-   * each field it breaks, under the code of a validation error; any other, such as a first user
-   * when one exists, has a code of its own (ENG-82).
-   */
-  static final class UserRefusedException extends RuntimeException {
-
-    private static final long serialVersionUID = 1L;
-
-    private final String code;
-
-    @SuppressWarnings("serial") // An immutable list of records, never serialized in practice.
-    private final List<Refusal> refusals;
-
-    UserRefusedException(String code, String message) {
-      super(message);
-      this.code = code;
-      this.refusals = List.of();
-    }
-
-    UserRefusedException(List<Refusal> refusals) {
-      super(refusals.stream().map(Refusal::message).collect(Collectors.joining(" ")));
-      this.code = Problems.VALIDATION_FAILED;
-      this.refusals = List.copyOf(refusals);
-    }
-
-    String code() {
-      return code;
-    }
-
-    List<Refusal> refusals() {
-      return refusals;
-    }
   }
 
   /**

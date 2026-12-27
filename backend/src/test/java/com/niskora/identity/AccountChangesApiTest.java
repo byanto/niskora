@@ -32,6 +32,9 @@ class AccountChangesApiTest {
   private static final String BAYU_PASSWORD = "bayu's own password";
   private static final String NEW_PASSWORD = "a brand new password";
 
+  /** An {@code If-Match} naming a version no account in these tests has reached. */
+  private static final String STALE = "\"7\"";
+
   @Autowired MockMvc mvc;
 
   @Autowired UserService users;
@@ -285,6 +288,89 @@ class AccountChangesApiTest {
         .andExpect(status().isTooManyRequests())
         .andExpect(header().exists("Retry-After"))
         .andExpect(jsonPath("$.code").value("TOO_MANY_LOGIN_ATTEMPTS"));
+  }
+
+  @Test
+  void aRightCurrentPasswordEndsTheSlowDownEvenIfTheNewOneIsShort() throws Exception {
+    // A login name of its own, as above.
+    UUID fitri = users.create("fitri", "Fitri Handayani", PASSWORD);
+    Browser fitris = logIn("fitri", PASSWORD);
+    for (int i = 0; i < LoginThrottle.FREE_FAILURES - 1; i++) {
+      fitris
+          .change(changePassword(fitri), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
+          .andExpect(status().isUnprocessableContent());
+    }
+
+    fitris
+        .change(changePassword(fitri), passwordChange(PASSWORD, "short"), "\"0\"")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.errors[0].pointer").value("/newPassword"))
+        .andExpect(jsonPath("$.errors[0].code").value("TOO_SHORT"));
+
+    fitris
+        .change(changePassword(fitri), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isUnprocessableContent());
+    fitris
+        .change(changePassword(fitri), passwordChange(PASSWORD, NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void theOwnAccountRulesAnswerBeforeTheVersionIsCompared() throws Exception {
+    rinas
+        .change(reset(rina), password(NEW_PASSWORD), STALE)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("CANNOT_RESET_OWN_PASSWORD"));
+    rinas
+        .change(disable(rina), null, STALE)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("CANNOT_DISABLE_OWN_ACCOUNT"));
+    rinas
+        .change(changePassword(bayu), passwordChange(BAYU_PASSWORD, NEW_PASSWORD), STALE)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("CAN_ONLY_CHANGE_OWN_PASSWORD"));
+  }
+
+  @Test
+  void aStaleVersionAnswersBeforeTheNewPasswordOrTheAccountsStateIsChecked() throws Exception {
+    rinas
+        .change(reset(bayu), password("short"), STALE)
+        .andExpect(status().isPreconditionFailed())
+        .andExpect(jsonPath("$.code").value("VERSION_MISMATCH"));
+
+    // Even a change that would leave the account as it is.
+    rinas.change(disable(bayu), null, "\"0\"").andExpect(status().isOk());
+    rinas
+        .change(disable(bayu), null, "\"0\"")
+        .andExpect(status().isPreconditionFailed())
+        .andExpect(jsonPath("$.code").value("VERSION_MISMATCH"));
+  }
+
+  @Test
+  void tryingToChangeAnotherUsersPasswordNeverSlowsDownTheirLogin() throws Exception {
+    // A login name of its own, as above.
+    UUID citra = users.create("citra", "Citra Lestari", PASSWORD);
+    for (int i = 0; i < LoginThrottle.FREE_FAILURES; i++) {
+      rinas
+          .change(changePassword(citra), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
+          .andExpect(status().isUnprocessableContent());
+    }
+
+    logIn("citra", PASSWORD);
+  }
+
+  @Test
+  void aPasswordChangeOnAStaleVersionIsNotCountedAsAFailedLogin() throws Exception {
+    // A login name of its own, as above.
+    UUID eka = users.create("eka", "Eka Putri", PASSWORD);
+    Browser ekas = logIn("eka", PASSWORD);
+    for (int i = 0; i < LoginThrottle.FREE_FAILURES; i++) {
+      ekas.change(changePassword(eka), passwordChange("a wrong guess", NEW_PASSWORD), STALE)
+          .andExpect(status().isPreconditionFailed());
+    }
+
+    ekas.change(changePassword(eka), passwordChange(PASSWORD, NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isOk());
   }
 
   @Test

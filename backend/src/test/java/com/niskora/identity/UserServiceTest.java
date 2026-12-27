@@ -1,27 +1,37 @@
 package com.niskora.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.niskora.DatabaseTest;
-import com.niskora.identity.UserService.UserRefusedException;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Users created at the same moment, against the real database (ENG-33). Hashing the password takes
- * a while between the checks and the insert, so without a guard both would get through. The
- * annotations match {@code FirstUserCommandTest}, so both share one context.
+ * a while between the checks and the insert, so without a guard both would get through. For a taken
+ * login name the guard is the unique index, so that test holds both at the hashing, which makes
+ * sure both pass the check first. The annotations match {@code FirstUserCommandTest}, so both share
+ * one context.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @DatabaseTest
@@ -32,6 +42,14 @@ class UserServiceTest {
   @Autowired UserService users;
 
   @Autowired UserRepository repository;
+
+  @Autowired PasswordEncoder passwordEncoder;
+
+  @Autowired LoginThrottle throttle;
+
+  @Autowired Clock clock;
+
+  @Autowired PlatformTransactionManager transactionManager;
 
   @Test
   void ofTwoFirstUsersCreatedAtTheSameMomentOnlyOneIsCreated() throws Exception {
@@ -50,17 +68,57 @@ class UserServiceTest {
 
   @Test
   void aLoginNameTakenAtTheSameMomentIsRefused() throws Exception {
+    UserService service =
+        new UserService(repository, bothWaitingFor(passwordEncoder), throttle, clock);
+    // A service made here has no @Transactional proxy, so each creation gets its transaction here.
+    TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
     List<@Nullable Throwable> outcomes =
         atTheSameMoment(
-            () -> users.create("rina", "Rina Wulandari", PASSWORD),
-            () -> users.create("RINA", "Rina Kusuma", PASSWORD));
+            () ->
+                transaction.executeWithoutResult(
+                    status -> service.create("rina", "Rina Wulandari", PASSWORD)),
+            () ->
+                transaction.executeWithoutResult(
+                    status -> service.create("RINA", "Rina Kusuma", PASSWORD)));
 
     assertThat(repository.count()).isEqualTo(1);
     assertThat(outcomes)
         .filteredOn(outcome -> outcome != null)
         .singleElement(InstanceOfAssertFactories.THROWABLE)
-        .isInstanceOf(UserRefusedException.class)
+        .isInstanceOfSatisfying(
+            UserRefusedException.class,
+            refused ->
+                assertThat(refused.refusals())
+                    .extracting(Refusal::field, Refusal::code)
+                    .containsExactly(tuple("loginName", "LOGIN_NAME_TAKEN")))
         .hasMessageEndingWith("is taken.");
+  }
+
+  /**
+   * Hashes as the given encoder does, once two hashings have been asked for. The password is hashed
+   * after the login name is checked and before the user is inserted, so neither of two creations
+   * can insert before the other has found the name free. Without the wait, one may commit before
+   * the other looks the name up, and the unique index is never reached.
+   */
+  private static PasswordEncoder bothWaitingFor(PasswordEncoder encoder) {
+    CyclicBarrier both = new CyclicBarrier(2);
+    return new PasswordEncoder() {
+      @Override
+      public @Nullable String encode(@Nullable CharSequence rawPassword) {
+        try {
+          both.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException | BrokenBarrierException | TimeoutException failed) {
+          throw new IllegalStateException("The other creation never got to its hashing.", failed);
+        }
+        return encoder.encode(rawPassword);
+      }
+
+      @Override
+      public boolean matches(@Nullable CharSequence rawPassword, @Nullable String encodedPassword) {
+        return encoder.matches(rawPassword, encodedPassword);
+      }
+    };
   }
 
   /** Runs each at the same moment, and gives what each threw, or null when it went through. */

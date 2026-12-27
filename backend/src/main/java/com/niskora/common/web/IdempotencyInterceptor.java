@@ -3,12 +3,12 @@ package com.niskora.common.web;
 import com.niskora.common.WithoutIdempotencyKey;
 import com.niskora.common.api.Problems;
 import com.niskora.common.web.IdempotencyFilter.BufferedBody;
-import com.niskora.common.web.IdempotencyKeyService.Answered;
-import com.niskora.common.web.IdempotencyKeyService.Claim;
-import com.niskora.common.web.IdempotencyKeyService.Claimed;
-import com.niskora.common.web.IdempotencyKeyService.Reused;
-import com.niskora.common.web.IdempotencyKeyService.Running;
-import com.niskora.common.web.IdempotencyKeyService.StoredAnswer;
+import com.niskora.common.web.IdempotencyKeyRepository.Answered;
+import com.niskora.common.web.IdempotencyKeyRepository.Claim;
+import com.niskora.common.web.IdempotencyKeyRepository.Claimed;
+import com.niskora.common.web.IdempotencyKeyRepository.Reused;
+import com.niskora.common.web.IdempotencyKeyRepository.Running;
+import com.niskora.common.web.IdempotencyKeyRepository.StoredAnswer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -77,12 +77,12 @@ class IdempotencyInterceptor implements HandlerInterceptor {
 
   private static final Logger log = LoggerFactory.getLogger(IdempotencyInterceptor.class);
 
-  private final IdempotencyKeyService keys;
+  private final IdempotencyKeyRepository keys;
   private final PlatformTransactionManager transactions;
   private final JsonMapper json;
 
   IdempotencyInterceptor(
-      IdempotencyKeyService keys, PlatformTransactionManager transactions, JsonMapper json) {
+      IdempotencyKeyRepository keys, PlatformTransactionManager transactions, JsonMapper json) {
     this.keys = keys;
     this.transactions = transactions;
     this.json = json;

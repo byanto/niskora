@@ -8,7 +8,6 @@ import com.niskora.common.api.Sorting;
 import com.niskora.common.api.Sorting.SortField;
 import com.niskora.identity.UserService.NoSuchUserException;
 import com.niskora.identity.UserService.SlowedDownException;
-import com.niskora.identity.UserService.UserRefusedException;
 import com.niskora.identity.UserService.VersionMismatchException;
 import com.niskora.identity.security.LoggedInUser;
 import jakarta.validation.Valid;

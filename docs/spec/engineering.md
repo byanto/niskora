@@ -61,7 +61,7 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
 - **ENG-97** A module is built in layers, each named by its role (ENG-96). The choice is recorded in [ADR 0006](../adr/0006-modules-expose-concrete-services.md).
   - **Domain** (classes with no role suffix): the rules, in plain Java. No `org.springframework` import, checked by an ArchUnit test on the classes in the module's base package. Domain classes live only in a module's base package, and a sub-package holds edge code only. Rules are tested with plain JUnit (ENG-17). Entities may carry `jakarta.persistence` annotations: they are inert metadata, and an entity is still made with `new` in a plain test.
   - **Application** (`Service`): loads, asks the domain, saves, and holds the transaction. It holds no rule of its own.
-  - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. Edge code with no role suffix, such as a `LoggedInUser` that implements Spring Security's `UserDetails`, lives in a sub-package (`identity.security`), which the ArchUnit test does not check because a sub-package holds edge code only. A repository is one package-private interface extending `JpaRepository`.
+  - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. Edge code with no role suffix, such as a `LoggedInUser` that implements Spring Security's `UserDetails`, lives in a sub-package (`identity.security`), which the ArchUnit test does not check because a sub-package holds edge code only. A repository is one package-private interface extending `JpaRepository`. The one exception is a technical table with no entity, such as the stored `Idempotency-Key`s (ENG-86): its repository is a package-private class that uses `JdbcClient`.
   - **What other modules see:** the public `Service` classes and domain types in the module's base package, and the shared helpers in `common.api`. `common` is a shared module whose base package every module may use, while `common.api` is a named interface, so a module with closed `allowedDependencies` names `"common :: api"` to use `Problems`, `Sorting` or `PagedList`. Everything else is package-private or in a sub-package, and Spring Modulith fails the build on a reach inside (ENG-43).
   - **Interfaces** only where there is more than one implementation, which in practice means systems outside niskora: `ObjectStorage` today, the AI provider later (ENG-34). No use case interface per operation, no repository port.
 - **ENG-18** Pricing becomes its own module `pricing` after v1, depending only on `catalogue`. v1 creates nothing for it, not even an empty module.
@@ -145,7 +145,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
   | `Controller` | the HTTP endpoints of one resource |
   | `Request` / `Response` | a JSON body in or out, nested in its controller and never used outside the web layer |
   | `Service` | a module's business operations. The public ones are the module's way in for other modules |
-  | `Repository` | database access for one entity |
+  | `Repository` | database access for one entity, or for one technical table with no entity (ENG-97) |
   | `Worker` | a scheduled background loop |
   | `Reader` | reads an external file format, only in `imports` |
   | `Command` | a command run from the command line on the server, such as `FirstUserCommand` |

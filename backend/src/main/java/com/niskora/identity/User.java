@@ -98,14 +98,69 @@ class User {
     return changedBy;
   }
 
-  void setPasswordHash(String passwordHash, UUID by, Instant at) {
-    this.passwordHash = passwordHash;
+  /** Refuses a user resetting their own password: changing it asks for the current one (PLT-17). */
+  void checkPasswordResetBy(UUID by) {
+    if (id.equals(by)) {
+      throw new UserRefusedException(
+          "CANNOT_RESET_OWN_PASSWORD",
+          "A user changes their own password, giving the current one.");
+    }
+  }
+
+  /** Refuses a user changing another user's password, which is reset instead (PLT-16). */
+  void checkPasswordChangeBy(UUID by) {
+    if (!id.equals(by)) {
+      throw new UserRefusedException(
+          "CAN_ONLY_CHANGE_OWN_PASSWORD",
+          "A user changes only their own password; another user's is reset.");
+    }
+  }
+
+  /**
+   * Refuses a user disabling their own account, so at least one account can always log in (PLT-20).
+   */
+  void checkDisablingBy(UUID by) {
+    if (id.equals(by)) {
+      throw new UserRefusedException(
+          "CANNOT_DISABLE_OWN_ACCOUNT", "Nobody can disable their own account.");
+    }
+  }
+
+  /** Gives the account a new password that another user set (PLT-16). */
+  void resetPassword(String newHash, UUID by, Instant at) {
+    checkPasswordResetBy(by);
+    passwordHash = newHash;
     changed(by, at);
   }
 
-  void setDisabled(boolean disabled, UUID by, Instant at) {
-    this.disabled = disabled;
+  /** Gives the account the new password its own user chose (PLT-17). */
+  void changePassword(String newHash, UUID by, Instant at) {
+    checkPasswordChangeBy(by);
+    passwordHash = newHash;
     changed(by, at);
+  }
+
+  /**
+   * Disables the account (PLT-20): it cannot log in, and its open sessions end at once, on their
+   * next request. An account already disabled is left as it is.
+   */
+  void disable(UUID by, Instant at) {
+    checkDisablingBy(by);
+    if (!disabled) {
+      disabled = true;
+      changed(by, at);
+    }
+  }
+
+  /**
+   * Enables a disabled account, so it can log in again (PLT-16). An account already enabled is left
+   * as it is.
+   */
+  void enable(UUID by, Instant at) {
+    if (disabled) {
+      disabled = false;
+      changed(by, at);
+    }
   }
 
   private void changed(UUID by, Instant at) {
