@@ -1,8 +1,10 @@
 package com.niskora.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.niskora.DatabaseTest;
+import com.niskora.identity.UserService.Refusal;
 import com.niskora.identity.UserService.UserRefusedException;
 import java.util.ArrayList;
 import java.util.List;
@@ -59,7 +61,12 @@ class UserServiceTest {
     assertThat(outcomes)
         .filteredOn(outcome -> outcome != null)
         .singleElement(InstanceOfAssertFactories.THROWABLE)
-        .isInstanceOf(UserRefusedException.class)
+        .isInstanceOfSatisfying(
+            UserRefusedException.class,
+            refused ->
+                assertThat(refused.refusals())
+                    .extracting(Refusal::field, Refusal::code)
+                    .containsExactly(tuple("loginName", "LOGIN_NAME_TAKEN")))
         .hasMessageEndingWith("is taken.");
   }
 
