@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.niskora.DatabaseTest;
-import com.niskora.identity.UserService.Refusal;
-import com.niskora.identity.UserService.UserRefusedException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;

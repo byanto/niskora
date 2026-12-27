@@ -1,6 +1,5 @@
 package com.niskora.identity;
 
-import com.niskora.identity.UserService.UserRefusedException;
 import java.io.BufferedReader;
 import java.io.Console;
 import java.io.IOException;
