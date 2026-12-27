@@ -9,18 +9,16 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.scheduling.annotation.Scheduled;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The stored {@code Idempotency-Key}s (ENG-86), kept for {@link #KEPT} after their claim. Every
- * statement but the hourly clean-up runs in the transaction of the request that sent the key, so a
- * key, the request's work and its answer commit together or not at all.
+ * statement but {@link #deleteExpired()} runs in the transaction of the request that sent the key,
+ * so a key, the request's work and its answer commit together or not at all.
  */
-class IdempotencyKeyService {
+class IdempotencyKeyRepository {
 
   static final Duration KEPT = Duration.ofHours(24);
 
@@ -30,7 +28,7 @@ class IdempotencyKeyService {
   private final JsonMapper json;
   private final Clock clock;
 
-  IdempotencyKeyService(JdbcClient jdbc, JsonMapper json, Clock clock) {
+  IdempotencyKeyRepository(JdbcClient jdbc, JsonMapper json, Clock clock) {
     this.jdbc = jdbc;
     this.json = json;
     this.clock = clock;
@@ -166,9 +164,8 @@ class IdempotencyKeyService {
         .update();
   }
 
-  /** Forgets the keys whose 24 hours have passed, every hour. */
-  @Scheduled(fixedDelay = 1, initialDelay = 1, timeUnit = TimeUnit.HOURS)
-  void forgetExpired() {
+  /** Deletes the keys whose 24 hours have passed. */
+  void deleteExpired() {
     jdbc.sql("DELETE FROM common.idempotency_keys WHERE claimed_at <= :expiredAt")
         .param("expiredAt", utc(clock.instant().minus(KEPT)))
         .update();

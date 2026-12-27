@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -35,6 +36,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.config.FixedDelayTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -62,6 +66,12 @@ class IdempotencyTest {
   @Autowired Orders orders;
 
   @Autowired SettableClock clock;
+
+  @Autowired IdempotencyKeyWorker worker;
+
+  @Autowired JdbcClient jdbc;
+
+  @Autowired List<ScheduledTaskHolder> schedulers;
 
   @BeforeEach
   void reset() {
@@ -189,6 +199,35 @@ class IdempotencyTest {
         .andExpect(jsonPath("$.number").value(2));
 
     assertThat(orders.placed()).isEqualTo(2);
+  }
+
+  @Test
+  void theCleanUpForgetsOnlyTheKeysWhose24HoursHavePassed() throws Exception {
+    send("rina", UUID.randomUUID().toString(), ORDERS, order(3)).andExpect(status().isCreated());
+    clock.set(START.plus(Duration.ofHours(1)));
+    UUID later = UUID.randomUUID();
+    send("rina", later.toString(), ORDERS, order(3)).andExpect(status().isCreated());
+
+    clock.set(START.plus(Duration.ofHours(24)));
+    worker.forgetExpired();
+
+    assertThat(jdbc.sql("SELECT key FROM common.idempotency_keys").query(UUID.class).list())
+        .containsExactly(later);
+  }
+
+  @Test
+  void theCleanUpRunsEveryHour() {
+    assertThat(schedulers)
+        .flatMap(ScheduledTaskHolder::getScheduledTasks)
+        .filteredOn(task -> task.toString().contains("IdempotencyKeyWorker.forgetExpired"))
+        .singleElement()
+        .extracting(ScheduledTask::getTask)
+        .isInstanceOfSatisfying(
+            FixedDelayTask.class,
+            task -> {
+              assertThat(task.getIntervalDuration()).isEqualTo(Duration.ofHours(1));
+              assertThat(task.getInitialDelayDuration()).isEqualTo(Duration.ofHours(1));
+            });
   }
 
   @Test
