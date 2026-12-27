@@ -56,7 +56,7 @@ class UserService {
   @Transactional
   UUID create(String loginName, String fullName, String password) {
     NewUser newUser = new NewUser(loginName, fullName, new NewPassword(password));
-    newUser.check(repository.findByLoginName(newUser.loginName()).isPresent());
+    newUser.check(() -> repository.findByLoginName(newUser.loginName()).isPresent());
     User user =
         new User(
             UUID.randomUUID(),
@@ -70,7 +70,7 @@ class UserService {
       // Another user took the login name since the check above.
       if (failed.getCause() instanceof ConstraintViolationException violation
           && LOGIN_NAME_KEY.equals(violation.getConstraintName())) {
-        throw newUser.loginNameTaken();
+        throw newUser.loginNameTakenException();
       }
       throw failed;
     }

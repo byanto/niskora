@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,7 +30,7 @@ class NewUserTest {
   void aBlankLoginNameIsRefused() {
     assertRefused(
         new NewUser(" ", "Rina Wulandari", PASSWORD),
-        false,
+        () -> false,
         new Refusal("loginName", "REQUIRED", "The login name must not be blank."));
   }
 
@@ -37,7 +39,7 @@ class NewUserTest {
   void aLoginNameOfTwoWordsIsRefused(String between, String loginName) {
     assertRefused(
         new NewUser(loginName, "Rina Wulandari", PASSWORD),
-        false,
+        () -> false,
         new Refusal("loginName", "MUST_BE_ONE_WORD", "The login name must be one word."));
   }
 
@@ -53,23 +55,42 @@ class NewUserTest {
     NewUser user = new NewUser("rina", "Rina Wulandari", PASSWORD);
     Refusal taken = new Refusal("loginName", "LOGIN_NAME_TAKEN", "The login name rina is taken.");
 
-    assertRefused(user, true, taken);
-    assertThat(user.loginNameTaken().refusals()).containsExactly(taken);
+    assertRefused(user, () -> true, taken);
+    assertThat(user.loginNameTakenException().refusals()).containsExactly(taken);
   }
 
   @Test
   void aLoginNameThatIsNotOneWordIsNotAlsoCalledTaken() {
     assertRefused(
         new NewUser("rina wulandari", "Rina Wulandari", PASSWORD),
-        true,
+        () -> true,
         new Refusal("loginName", "MUST_BE_ONE_WORD", "The login name must be one word."));
+  }
+
+  @Test
+  void onlyALoginNameOfOneWordIsLookedUp() {
+    AtomicBoolean asked = new AtomicBoolean();
+    BooleanSupplier isLoginNameTaken =
+        () -> {
+          asked.set(true);
+          return false;
+        };
+
+    for (String loginName : new String[] {" ", "rina wulandari"}) {
+      NewUser user = new NewUser(loginName, "Rina Wulandari", PASSWORD);
+
+      assertThatThrownBy(() -> user.check(isLoginNameTaken))
+          .isInstanceOf(UserRefusedException.class);
+    }
+
+    assertThat(asked).isFalse();
   }
 
   @Test
   void aBlankFullNameIsRefused() {
     assertRefused(
         new NewUser("rina", " ", PASSWORD),
-        false,
+        () -> false,
         new Refusal("fullName", "REQUIRED", "The full name must not be blank."));
   }
 
@@ -77,7 +98,7 @@ class NewUserTest {
   void everyBrokenRuleIsRefusedAtOnce() {
     assertRefused(
         new NewUser(" ", " ", new NewPassword("short")),
-        false,
+        () -> false,
         new Refusal("loginName", "REQUIRED", "The login name must not be blank."),
         new Refusal("fullName", "REQUIRED", "The full name must not be blank."),
         new Refusal("password", "TOO_SHORT", "The password must be at least 8 characters long."));
@@ -87,7 +108,7 @@ class NewUserTest {
   void aUserThatBreaksNoRuleIsAccepted() {
     NewUser user = new NewUser("rina", "Rina Wulandari", PASSWORD);
 
-    assertThatCode(() -> user.check(false)).doesNotThrowAnyException();
+    assertThatCode(() -> user.check(() -> false)).doesNotThrowAnyException();
   }
 
   @Test
@@ -101,8 +122,9 @@ class NewUserTest {
         .hasMessage("A user already exists, so this is not the first one.");
   }
 
-  private static void assertRefused(NewUser user, boolean loginNameTaken, Refusal... refusals) {
-    assertThatThrownBy(() -> user.check(loginNameTaken))
+  private static void assertRefused(
+      NewUser user, BooleanSupplier isLoginNameTaken, Refusal... refusals) {
+    assertThatThrownBy(() -> user.check(isLoginNameTaken))
         .isInstanceOfSatisfying(
             UserRefusedException.class,
             refused -> assertThat(refused.refusals()).containsExactly(refusals));

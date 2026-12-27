@@ -227,6 +227,19 @@ class UsersApiTest {
         .andExpect(jsonPath("$.errors[1].code").value("TOO_SHORT"));
   }
 
+  @Test
+  void aLoginNameThatIsNotOneWordIsRefusedWithoutLookingItUp() throws Exception {
+    // PostgreSQL refuses a text holding U+0000, so a lookup of this name would answer 500.
+    rina.post(USERS, newUser("rina \\u0000wati", "Rina Wati", "short"), UUID.randomUUID())
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+        .andExpect(jsonPath("$.errors", hasSize(2)))
+        .andExpect(jsonPath("$.errors[0].pointer").value("/loginName"))
+        .andExpect(jsonPath("$.errors[0].code").value("MUST_BE_ONE_WORD"))
+        .andExpect(jsonPath("$.errors[1].pointer").value("/password"))
+        .andExpect(jsonPath("$.errors[1].code").value("TOO_SHORT"));
+  }
+
   /** An account straight into the table, for a list to show: hashing a password takes a while. */
   private void account(String loginName, String fullName, @Nullable String createdAt) {
     repository.saveAndFlush(
