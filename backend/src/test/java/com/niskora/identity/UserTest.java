@@ -72,15 +72,28 @@ class UserTest {
   }
 
   @Test
-  void enablingAnEnabledAccountKeepsWhoChangedItAndWhen() {
+  void enablingRecordsWhoDidItAndWhen() {
+    UUID enabler = UUID.randomUUID();
     user.disable(ANOTHER, LATER);
-    user.enable(ANOTHER, LATER);
 
-    user.enable(UUID.randomUUID(), LATEST);
+    user.enable(enabler, LATEST);
 
     assertThat(user.isDisabled()).isFalse();
-    assertThat(user.changedBy()).isEqualTo(ANOTHER);
-    assertThat(user.changedAt()).isEqualTo(LATER);
+    assertThat(user.changedBy()).isEqualTo(enabler);
+    assertThat(user.changedAt()).isEqualTo(LATEST);
+  }
+
+  @Test
+  void enablingAnEnabledAccountKeepsWhoChangedItAndWhen() {
+    UUID enabler = UUID.randomUUID();
+    user.disable(ANOTHER, LATER);
+    user.enable(enabler, LATEST);
+
+    user.enable(UUID.randomUUID(), LATEST.plus(Duration.ofHours(1)));
+
+    assertThat(user.isDisabled()).isFalse();
+    assertThat(user.changedBy()).isEqualTo(enabler);
+    assertThat(user.changedAt()).isEqualTo(LATEST);
   }
 
   @Test

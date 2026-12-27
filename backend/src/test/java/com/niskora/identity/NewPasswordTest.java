@@ -48,6 +48,14 @@ class NewPasswordTest {
   }
 
   @Test
+  void aRightCurrentPasswordDoesNotExcuseAShortNewOne() {
+    assertRefused(
+        () -> new NewPassword("short").checkForChange(true),
+        new Refusal(
+            "newPassword", "TOO_SHORT", "The password must be at least 8 characters long."));
+  }
+
+  @Test
   void aResetToAShortPasswordIsRefused() {
     assertRefused(
         () -> new NewPassword("short").checkForReset(),

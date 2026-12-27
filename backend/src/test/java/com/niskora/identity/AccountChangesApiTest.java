@@ -291,6 +291,31 @@ class AccountChangesApiTest {
   }
 
   @Test
+  void aRightCurrentPasswordEndsTheSlowDownEvenIfTheNewOneIsShort() throws Exception {
+    // A login name of its own, as above.
+    UUID fitri = users.create("fitri", "Fitri Handayani", PASSWORD);
+    Browser fitris = logIn("fitri", PASSWORD);
+    for (int i = 0; i < LoginThrottle.FREE_FAILURES - 1; i++) {
+      fitris
+          .change(changePassword(fitri), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
+          .andExpect(status().isUnprocessableContent());
+    }
+
+    fitris
+        .change(changePassword(fitri), passwordChange(PASSWORD, "short"), "\"0\"")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.errors[0].pointer").value("/newPassword"))
+        .andExpect(jsonPath("$.errors[0].code").value("TOO_SHORT"));
+
+    fitris
+        .change(changePassword(fitri), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isUnprocessableContent());
+    fitris
+        .change(changePassword(fitri), passwordChange(PASSWORD, NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isOk());
+  }
+
+  @Test
   void theOwnAccountRulesAnswerBeforeTheVersionIsCompared() throws Exception {
     rinas
         .change(reset(rina), password(NEW_PASSWORD), STALE)
@@ -307,7 +332,7 @@ class AccountChangesApiTest {
   }
 
   @Test
-  void aStaleVersionAnswersBeforeAnythingElseIsChecked() throws Exception {
+  void aStaleVersionAnswersBeforeTheNewPasswordOrTheAccountsStateIsChecked() throws Exception {
     rinas
         .change(reset(bayu), password("short"), STALE)
         .andExpect(status().isPreconditionFailed())
@@ -327,7 +352,7 @@ class AccountChangesApiTest {
     UUID citra = users.create("citra", "Citra Lestari", PASSWORD);
     for (int i = 0; i < LoginThrottle.FREE_FAILURES; i++) {
       rinas
-          .change(changePassword(citra), passwordChange("a wrong guess", NEW_PASSWORD), STALE)
+          .change(changePassword(citra), passwordChange("a wrong guess", NEW_PASSWORD), "\"0\"")
           .andExpect(status().isUnprocessableContent());
     }
 

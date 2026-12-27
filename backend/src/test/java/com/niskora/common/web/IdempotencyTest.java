@@ -203,6 +203,10 @@ class IdempotencyTest {
 
   @Test
   void theCleanUpForgetsOnlyTheKeysWhose24HoursHavePassed() throws Exception {
+    // At the clean-up below the keys are 25, 24 and 23 hours old.
+    clock.set(START.minus(Duration.ofHours(1)));
+    send("rina", UUID.randomUUID().toString(), ORDERS, order(3)).andExpect(status().isCreated());
+    clock.set(START);
     send("rina", UUID.randomUUID().toString(), ORDERS, order(3)).andExpect(status().isCreated());
     clock.set(START.plus(Duration.ofHours(1)));
     UUID later = UUID.randomUUID();
