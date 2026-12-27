@@ -10,8 +10,8 @@ import org.testcontainers.utility.DockerImageName;
  * image, pinned to the digest of its multi-architecture index (ENG-53), must be the one in
  * compose.override.yaml, and Renovate moves both in one pull request. The two keys are this test's
  * own, not the ones of the local stack. RustFS reads its root keys from {@code RUSTFS_ACCESS_KEY}
- * and {@code RUSTFS_SECRET_KEY}, serves S3 on port 9000 and answers {@code /health} once it is
- * ready.
+ * and {@code RUSTFS_SECRET_KEY}, serves S3 on port 9000 and answers {@code /health/ready} once it
+ * does; {@code /health} answers sooner, while S3 still answers 503.
  */
 final class RustFsContainer extends GenericContainer<RustFsContainer> {
 
@@ -29,7 +29,7 @@ final class RustFsContainer extends GenericContainer<RustFsContainer> {
     withEnv("RUSTFS_ACCESS_KEY", ACCESS_KEY);
     withEnv("RUSTFS_SECRET_KEY", SECRET_KEY);
     withExposedPorts(S3_PORT);
-    waitingFor(Wait.forHttp("/health").forPort(S3_PORT).forStatusCode(200));
+    waitingFor(Wait.forHttp("/health/ready").forPort(S3_PORT).forStatusCode(200));
   }
 
   URI endpoint() {
