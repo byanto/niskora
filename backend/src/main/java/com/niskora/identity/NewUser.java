@@ -41,9 +41,7 @@ record NewUser(String loginName, String fullName, NewPassword password) {
           new Refusal("fullName", FieldProblem.REQUIRED, "The full name must not be blank."));
     }
     refusals.addAll(password.refusals("password"));
-    if (!refusals.isEmpty()) {
-      throw new UserRefusedException(refusals);
-    }
+    UserRefusedException.throwIfAny(refusals);
   }
 
   /** The refusal of a login name that another user has. */

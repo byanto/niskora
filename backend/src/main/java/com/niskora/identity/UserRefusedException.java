@@ -30,6 +30,13 @@ final class UserRefusedException extends RuntimeException {
     this.refusals = List.copyOf(refusals);
   }
 
+  /** Refuses with every rule the request's fields break at once, when they break any (ENG-82). */
+  static void throwIfAny(List<Refusal> refusals) {
+    if (!refusals.isEmpty()) {
+      throw new UserRefusedException(refusals);
+    }
+  }
+
   String code() {
     return code;
   }

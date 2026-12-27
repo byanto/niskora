@@ -6,8 +6,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -78,21 +76,14 @@ class UserService {
     }
   }
 
-  /**
-   * Gives another user's account a new password (PLT-16). A user cannot reset their own: changing
-   * it asks for the current one (PLT-17).
-   */
+  /** Gives another user's account a new password ({@link User#resetPassword}). */
   @Transactional
   User resetPassword(UUID id, ExpectedVersion version, String password, UUID by) {
     User user = forChange(id);
-    if (id.equals(by)) {
-      throw new UserRefusedException(
-          "CANNOT_RESET_OWN_PASSWORD",
-          "A user changes their own password, giving the current one.");
-    }
+    user.checkPasswordResetBy(by);
     checkVersion(user, version);
-    refuseIfAny(new NewPassword(password).refusals("password"));
-    user.setPasswordHash(passwordEncoder.encode(password), by, now());
+    new NewPassword(password).checkForReset();
+    user.resetPassword(passwordEncoder.encode(password), by, now());
     return repository.saveAndFlush(user);
   }
 
@@ -105,56 +96,38 @@ class UserService {
   User changeOwnPassword(
       UUID id, ExpectedVersion version, String currentPassword, String newPassword, UUID by) {
     User user = forChange(id);
-    if (!id.equals(by)) {
-      throw new UserRefusedException(
-          "CAN_ONLY_CHANGE_OWN_PASSWORD",
-          "A user changes only their own password; another user's is reset.");
-    }
+    user.checkPasswordChangeBy(by);
     checkVersion(user, version);
     Optional<Duration> wait = throttle.attempt(user.loginName());
     if (wait.isPresent()) {
       throw new SlowedDownException(wait.get());
     }
-    List<Refusal> refusals = new ArrayList<>();
-    if (passwordEncoder.matches(currentPassword, user.passwordHash())) {
+    boolean currentPasswordIsRight = passwordEncoder.matches(currentPassword, user.passwordHash());
+    if (currentPasswordIsRight) {
       throttle.succeeded(user.loginName());
-    } else {
-      refusals.add(
-          new Refusal("currentPassword", "WRONG_PASSWORD", "The current password is wrong."));
     }
-    refusals.addAll(new NewPassword(newPassword).refusals("newPassword"));
-    refuseIfAny(refusals);
-    user.setPasswordHash(passwordEncoder.encode(newPassword), by, now());
+    new NewPassword(newPassword).checkForChange(currentPasswordIsRight);
+    user.changePassword(passwordEncoder.encode(newPassword), by, now());
     return repository.saveAndFlush(user);
   }
 
-  /**
-   * Disables another user's account (PLT-20): it cannot log in, and its open sessions end at once,
-   * on their next request. Nobody can disable their own, so at least one account can always log in.
-   * An account already disabled is left as it is.
-   */
+  /** Disables another user's account ({@link User#disable}). */
   @Transactional
   User disable(UUID id, ExpectedVersion version, UUID by) {
     User user = forChange(id);
-    if (id.equals(by)) {
-      throw new UserRefusedException(
-          "CANNOT_DISABLE_OWN_ACCOUNT", "Nobody can disable their own account.");
-    }
-    return setDisabled(user, version, true, by);
+    user.checkDisablingBy(by);
+    checkVersion(user, version);
+    user.disable(by, now());
+    // Hibernate writes nothing for an unchanged user, so its version stays.
+    return repository.saveAndFlush(user);
   }
 
-  /** Enables a disabled account, so it can log in again (PLT-16). */
+  /** Enables a disabled account ({@link User#enable}). */
   @Transactional
   User enable(UUID id, ExpectedVersion version, UUID by) {
-    return setDisabled(forChange(id), version, false, by);
-  }
-
-  private User setDisabled(User user, ExpectedVersion version, boolean disabled, UUID by) {
+    User user = forChange(id);
     checkVersion(user, version);
-    if (user.isDisabled() == disabled) {
-      return user;
-    }
-    user.setDisabled(disabled, by, now());
+    user.enable(by, now());
     return repository.saveAndFlush(user);
   }
 
@@ -177,13 +150,6 @@ class UserService {
                 .map(found -> new ChangedBy(found.id(), found.fullName()))
                 .orElse(null);
     throw new VersionMismatchException(user.changedAt(), changedBy);
-  }
-
-  /** Refuses with every rule the request's fields break at once, when they break any (ENG-82). */
-  private static void refuseIfAny(List<Refusal> refusals) {
-    if (!refusals.isEmpty()) {
-      throw new UserRefusedException(refusals);
-    }
   }
 
   /** Now, to the microsecond PostgreSQL keeps, so a change answers what a later read does. */
