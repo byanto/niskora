@@ -1,5 +1,45 @@
 # Two users can no longer disable each other at the same moment - Implementation Plan
 
+## In plain words
+
+### The problem
+
+To disable an account means to switch it off: its user can no longer log in, but nothing they did is deleted. Any other user can switch it back on.
+
+Say Rina and Bayu are the only two users who can log in, and each clicks to disable the other at the same moment. niskora checks at the door that the person who clicked is still enabled. After that it never checks again. If Rina's click switches Bayu off while Bayu's click is already inside, Bayu's click still goes through. Both accounts are then off, and only a change made by hand in the database brings one back.
+
+### What will change
+
+- Before niskora switches an account off, it locks both accounts, checks again that the person who clicked is still enabled, and only then makes the change. While one request holds the locks, the other waits.
+- So of two such clicks only one succeeds. The other user is sent to the login page.
+- A user who has just been disabled can no longer switch their own account back on with a request that was already on its way.
+
+Resetting passwords, creating users and the screens stay as they are.
+
+### What we decided, and why
+
+- **The person who clicks must still be enabled.** The alternative was to count whether another enabled account is left. That means locking every user, and with three users it still lets a disabled one act.
+- **The lock comes before the check.** A check made before the lock can be out of date by the time the lock is taken.
+- **Both requests take the locks in the same order.** Otherwise each could hold one and wait for the other. That is a deadlock.
+- **The loser goes to the login page,** as after any ended session. A message of its own would need new text for something that almost never happens.
+- **Password resets and new users get no second check.** Had the user done it a moment before being disabled, the result would be the same, so there is nothing to protect.
+- **Switching your own account back on is fixed here too.** It needs one small check and no new lock, far less than a ticket of its own.
+
+### What could go wrong
+
+- **The test passes by luck.** Two clicks sent together usually do not collide. So the test holds both at the locks until both are waiting, and it must fail on the old code first.
+- **The bug is not what we think.** Nobody has reproduced it yet. If the first test fails in another way than expected, the work stops and the maintainer decides.
+- **The locks are taken in the wrong order.** One of the two requests would end with an error. We try this on purpose, to see that the test can notice it.
+
+### The steps
+
+1. Write a test that shows the bug, and see it fail.
+2. Add the locks and the second check, and see the test pass.
+3. Stop a disabled user from switching their own account back on.
+4. Write the new rule into the spec, and run every check.
+
+## For the agents
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task, following `docs/agents/ticket-flow.md`. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A disable goes through only while its caller is still enabled, so at least one account can always log in, and nobody switches their own disabled account back on.
