@@ -10,26 +10,62 @@ Say Rina and Bayu are the only two users who can log in, and each clicks to disa
 
 ### What will change
 
-- Before niskora switches an account off, it locks both accounts, checks again that the person who clicked is still enabled, and only then makes the change. While one request holds the locks, the other waits.
-- So of two such clicks only one succeeds. The other user is sent to the login page.
+- Of two such clicks only one succeeds. The other changes nothing, and its user is sent to the login page.
 - A user who has just been disabled can no longer switch their own account back on with a request that was already on its way.
 
-Resetting passwords, creating users and the screens stay as they are.
+The screens stay as they are. So do resetting a password, creating a user and switching somebody else's account back on: a request for one of these that was already past the door when its user was disabled still goes through.
+
+### How it works
+
+Today both checks at the door can pass before either change is saved:
+
+```text
+     Rina's click: switch Bayu off        Bayu's click: switch Rina off
+1    door: is Rina enabled? yes           door: is Bayu enabled? yes
+2    lock Bayu's account                  lock Rina's account
+3    save: Bayu is off                    save: Rina is off
+4    release the lock                     release the lock
+
+     Both accounts are off.
+```
+
+Each answer was right when it was given and out of date when it was used. When the result depends on which request happens to be faster, that is a race condition.
+
+After the fix, each click locks both accounts and then checks again. While a request holds the lock on an account, no other request can change that account:
+
+```text
+     Rina's click: switch Bayu off        Bayu's click: switch Rina off
+1    door: is Rina enabled? yes           door: is Bayu enabled? yes
+2    lock both accounts                   ask for the same locks
+3    check again: is Rina enabled? yes    wait
+4    save: Bayu is off                    wait
+5    release the locks                    get the locks
+6                                         check again: is Bayu enabled? no
+7                                         save nothing, release the locks
+
+     Rina's account is still on. Bayu goes to the login page.
+```
+
+Had Bayu's click got the locks first, the two would swap places. Locking first and checking afterwards is called pessimistic locking: it assumes that somebody else may be changing the same thing.
+
+The waiting in steps 3 and 4 is ordinary. It ends as soon as the first request is done. It would be different if each click locked the other person's account first and then its own user's: Rina's would hold Bayu's account and wait for Rina's, while Bayu's held Rina's and waited for Bayu's. Neither could ever finish. That is a deadlock, and the database ends it by making one of the two fail. So both clicks lock the two accounts in the same order, and the second one waits before it holds anything the first one needs.
 
 ### What we decided, and why
 
 - **The person who clicks must still be enabled.** The alternative was to count whether another enabled account is left. That means locking every user, and with three users it still lets a disabled one act.
-- **The lock comes before the check.** A check made before the lock can be out of date by the time the lock is taken.
-- **Both requests take the locks in the same order.** Otherwise each could hold one and wait for the other. That is a deadlock.
-- **The loser goes to the login page,** as after any ended session. A message of its own would need new text for something that almost never happens.
-- **Password resets and new users get no second check.** Had the user done it a moment before being disabled, the result would be the same, so there is nothing to protect.
-- **Switching your own account back on is fixed here too.** It needs one small check and no new lock, far less than a ticket of its own.
+- **The loser goes to the login page,** as after any ended session. A message of its own would need new text for something that almost never happens. The refused request does not end the session itself. The check at the door does that on the user's next request, as it does today.
+- **Password resets, new users and switching somebody else back on get no second check.** Each of them can already finish a moment before its user is disabled, and the result is then the same. A second check would only make the moment smaller, so this ticket leaves them alone.
+- **Switching your own account back on is fixed here too.** Unlike those, it undoes the disable itself. It needs one small check and no new lock, far less than a ticket of its own.
 
 ### What could go wrong
 
-- **The test passes by luck.** Two clicks sent together usually do not collide. So the test holds both at the locks until both are waiting, and it must fail on the old code first.
+- **The test passes by luck.** Two clicks sent together usually do not collide. So the test holds both accounts until it sees these two requests waiting, and it must fail on the old code first.
 - **The bug is not what we think.** Nobody has reproduced it yet. If the first test fails in another way than expected, the work stops and the maintainer decides.
 - **The locks are taken in the wrong order.** One of the two requests would end with an error. We try this on purpose, to see that the test can notice it.
+
+### Found on the way, not part of this fix
+
+A disabled user's open session ends on their next request. If somebody switches the account back on before that request, the old session goes on working. We tried it, and it does. Whether it should is a separate question.
 
 ### The steps
 
@@ -38,7 +74,7 @@ Resetting passwords, creating users and the screens stay as they are.
 3. Stop a disabled user from switching their own account back on.
 4. Write the new rule into the spec, and run every check.
 
-## For the agents
+## Implementation details
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task, following `docs/agents/ticket-flow.md`. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -56,9 +92,10 @@ Four tasks, below the usual five: the fix for disable is one change, and splitti
 
 - **Rule:** the caller must still be enabled. Counting the enabled accounts was rejected: it must lock every enabled user, and it still lets a disabled caller act while a third user exists.
 - **Answer:** 401 `UNAUTHORIZED`, as for any ended session. The frontend already goes to Login on it, so nothing changes there.
-- **Session:** `disable` ends no session itself. `DisabledAccountFilter` does that on the loser's next request.
+- **Session:** the losing request is answered 401 by `UsersController`, and its session still exists then. `DisabledAccountFilter` ends it on the loser's next request, if the account is still disabled.
 - **Scope:** disable, and a user enabling their own disabled account. That second gap needs no new lock: caller and target are one account, whose row `enable` already locks.
-- **Out of scope:** resetting a password, creating a user and enabling somebody else. "B resets a password, then A disables B" is a legal order without any race, and the same holds for the other two.
+- **Out of scope:** resetting a password, creating a user and enabling somebody else. Each can already finish before its caller is disabled: "B resets a password, then A disables B" is a legal order without any race. A request past the filter still goes through, as today.
+- **For follow-up, not here:** a session opened before a disable stays usable when the account is enabled again before the session's next request, because `DisabledAccountFilter` reads only the current flag. Seen with a throwaway test: disable 200, enable 200, then the old session's `GET` of `SessionController.PATH` 200. PLT-20 says open sessions end at once. Do not change this in the run session.
 
 ## Global Constraints
 
@@ -90,11 +127,24 @@ Four tasks, below the usual five: the fix for disable is one change, and splitti
 
 Starting two requests together proves nothing: if one finishes first, the filter refuses the other and the test passes without a fix. So the test holds both rows itself. The filter's plain read is not blocked by a row lock, so both requests get past it and then wait.
 
+`pg_locks` covers the whole database server, so counting every ungranted lock would count an unrelated waiter too. The test counts only the backends that wait for its own transaction, directly or behind another waiter. The chain matters: on today's code each request waits for the test itself, but after Task 2 both want the same first row, so the second waits for the first. Tried on PostgreSQL 18 with an unrelated waiter present, this query answers 2 for both ways of locking, where the plain count answers 3:
+
+```sql
+WITH RECURSIVE waiting AS (
+    SELECT DISTINCT pid, pg_blocking_pids(pid) AS blockers FROM pg_locks WHERE NOT granted
+), behind (pid) AS (
+    SELECT CAST(:holder AS integer)
+    UNION
+    SELECT waiting.pid FROM waiting JOIN behind ON behind.pid = ANY (waiting.blockers)
+)
+SELECT count(*) - 1 FROM behind
+```
+
 - [ ] **Step 1: Write the test.** Autowire `JdbcClient` and `PlatformTransactionManager`.
-  - Log bayu in too. In a `TransactionTemplate`, run `SELECT id FROM identity.users ORDER BY id FOR UPDATE`.
-  - Still inside it, start rina's `change(disable(bayu), null, "\"0\"")` and bayu's `change(disable(rina), null, "\"0\"")` on two threads, each with its own key.
-  - Still inside it, wait at most 10 seconds with Awaitility until `SELECT count(*) FROM pg_locks WHERE NOT granted` is 2. Not `pg_stat_activity`, which PostgreSQL caches within a transaction. Then let the transaction end.
-  - Assert, in this order: exactly one of the two accounts is enabled; the statuses are 200 and 401 in any order; the 401 has the code `UNAUTHORIZED`; the loser's target still has version 0; `common.idempotency_keys` holds exactly one row.
+  - Log bayu in too. In a `TransactionTemplate`, read `SELECT pg_backend_pid()` as the holder, then run `SELECT id FROM identity.users ORDER BY id FOR UPDATE`.
+  - Still inside it, start rina's `change(disable(bayu), null, "\"0\"", rinasKey)` and bayu's `change(disable(rina), null, "\"0\"", bayusKey)` on two threads. The keys are two different UUIDs the test knows.
+  - Still inside it, wait at most 10 seconds with Awaitility until the query above is 2. Pass the holder in and never write `pg_backend_pid()` in the query: Awaitility polls on a thread of its own, so on another connection. Then let the transaction end. A timeout fails the test and ends the transaction too, so neither request is left waiting.
+  - Assert, in this order: exactly one of the two accounts is enabled; the statuses are 200 and 401 in any order; the 401 has the code `UNAUTHORIZED`; the loser's target still has version 0; `SELECT key FROM common.idempotency_keys` returns exactly the key of the request that answered 200. A count of one would also pass if only the loser's key was stored.
   - Then: the winner's `GET` of `SessionController.PATH` is 200, the loser's is 401, and the loser's login answers `ACCOUNT_DISABLED`.
 - [ ] **Step 2: Run it five times.** `./mvnw test -Dtest=AccountChangesApiTest`. Expected each time: only the new test FAILS, on the first assertion, with 0 enabled accounts. **If it fails in any other way, such as a 500 or a timeout, stop and tell the maintainer:** the plan's reading of the bug is then wrong.
 - [ ] **Step 3: Commit, with the failure output in the task report.** The branch stays red until Task 2. `git commit -m "test: reproduce two users disabling each other at the same moment"`
