@@ -121,7 +121,8 @@ class UsersController {
 
   /**
    * Disables another user's account: it can no longer log in, and its open sessions end at once
-   * (PLT-20). Nobody can disable their own, so at least one account can always log in.
+   * (PLT-20). Nobody can disable their own, and a caller who has been disabled by the time the
+   * change is saved is refused with a 401, so at least one account can always log in.
    */
   @PostMapping("/{id}/disable")
   ResponseEntity<UserResponse> disableUser(
@@ -129,7 +130,10 @@ class UsersController {
     return answerChange(() -> users.disable(id, version, me.id()));
   }
 
-  /** Enables a disabled account again, so it can log in (PLT-16). */
+  /**
+   * Enables a disabled account again, so it can log in (PLT-16). Another user does it: a disabled
+   * user who asks to enable their own is refused with a 401 (PLT-20).
+   */
   @PostMapping("/{id}/enable")
   ResponseEntity<UserResponse> enableUser(
       @PathVariable UUID id, ExpectedVersion version, @AuthenticationPrincipal LoggedInUser me) {
@@ -153,8 +157,9 @@ class UsersController {
 
   /**
    * A change's answer: the account with its new version (ENG-81), or why it was refused: an unknown
-   * account is a 404, an older version a 412 that says who changed it and when (ENG-87), and a
-   * broken rule a 422 (ENG-82), and a password check while they are slowed down a 429 (PLT-19).
+   * account is a 404, a caller whose own account is disabled a 401 (PLT-20), an older version a 412
+   * that says who changed it and when (ENG-87), a broken rule a 422 (ENG-82), and a password check
+   * while they are slowed down a 429 (PLT-19).
    */
   private static ResponseEntity<UserResponse> answerChange(Supplier<User> change) {
     User user;
@@ -163,6 +168,9 @@ class UsersController {
     } catch (NoSuchUserException missing) {
       throw new ErrorResponseException(
           HttpStatus.NOT_FOUND, Problems.of(HttpStatus.NOT_FOUND), missing);
+    } catch (CallerDisabledException disabled) {
+      throw new ErrorResponseException(
+          HttpStatus.UNAUTHORIZED, Problems.of(HttpStatus.UNAUTHORIZED), disabled);
     } catch (VersionMismatchException mismatch) {
       throw new ErrorResponseException(
           HttpStatus.PRECONDITION_FAILED,

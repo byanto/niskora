@@ -20,6 +20,7 @@ class UserTest {
 
   private final User user =
       new User(UUID.randomUUID(), "rina", "Rina Wulandari", "the old hash", CREATED);
+  private final User another = new User(ANOTHER, "bayu", "Bayu Santoso", "a hash", CREATED);
 
   @Test
   void nobodyResetsTheirOwnPassword() {
@@ -44,16 +45,38 @@ class UserTest {
   @Test
   void nobodyDisablesTheirOwnAccount() {
     assertRefused(
-        () -> user.checkDisablingBy(user.id()),
+        () -> user.checkDisablingBy(user),
         "CANNOT_DISABLE_OWN_ACCOUNT",
         "Nobody can disable their own account.");
 
-    assertThatCode(() -> user.checkDisablingBy(ANOTHER)).doesNotThrowAnyException();
+    assertThatCode(() -> user.checkDisablingBy(another)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void aDisabledUserDisablesNobody() {
+    another.disable(user, LATER);
+
+    assertThatThrownBy(() -> user.checkDisablingBy(another))
+        .isInstanceOf(CallerDisabledException.class);
+    assertThatThrownBy(() -> user.disable(another, LATEST))
+        .isInstanceOf(CallerDisabledException.class);
+
+    assertThat(user.isDisabled()).isFalse();
+    assertThat(user.changedBy()).isNull();
+    assertThat(user.changedAt()).isEqualTo(CREATED);
+  }
+
+  @Test
+  void disablingYourOwnAccountIsRefusedAsThatEvenOnceDisabled() {
+    user.disable(another, LATER);
+
+    assertRefused(() -> user.checkDisablingBy(user), "CANNOT_DISABLE_OWN_ACCOUNT");
+    assertRefused(() -> user.disable(user, LATEST), "CANNOT_DISABLE_OWN_ACCOUNT");
   }
 
   @Test
   void disablingRecordsWhoDidItAndWhen() {
-    user.disable(ANOTHER, LATER);
+    user.disable(another, LATER);
 
     assertThat(user.isDisabled()).isTrue();
     assertThat(user.changedBy()).isEqualTo(ANOTHER);
@@ -62,9 +85,10 @@ class UserTest {
 
   @Test
   void disablingADisabledAccountKeepsWhoDisabledItAndWhen() {
-    user.disable(ANOTHER, LATER);
+    user.disable(another, LATER);
 
-    user.disable(UUID.randomUUID(), LATEST);
+    User third = new User(UUID.randomUUID(), "sari", "Sari Dewi", "a hash", CREATED);
+    user.disable(third, LATEST);
 
     assertThat(user.isDisabled()).isTrue();
     assertThat(user.changedBy()).isEqualTo(ANOTHER);
@@ -74,7 +98,7 @@ class UserTest {
   @Test
   void enablingRecordsWhoDidItAndWhen() {
     UUID enabler = UUID.randomUUID();
-    user.disable(ANOTHER, LATER);
+    user.disable(another, LATER);
 
     user.enable(enabler, LATEST);
 
@@ -86,7 +110,7 @@ class UserTest {
   @Test
   void enablingAnEnabledAccountKeepsWhoChangedItAndWhen() {
     UUID enabler = UUID.randomUUID();
-    user.disable(ANOTHER, LATER);
+    user.disable(another, LATER);
     user.enable(enabler, LATEST);
 
     user.enable(UUID.randomUUID(), LATEST.plus(Duration.ofHours(1)));
@@ -94,6 +118,31 @@ class UserTest {
     assertThat(user.isDisabled()).isFalse();
     assertThat(user.changedBy()).isEqualTo(enabler);
     assertThat(user.changedAt()).isEqualTo(LATEST);
+  }
+
+  @Test
+  void aDisabledUserNeverEnablesTheirOwnAccount() {
+    user.disable(another, LATER);
+
+    assertThatThrownBy(() -> user.checkEnablingBy(user.id()))
+        .isInstanceOf(CallerDisabledException.class);
+    assertThatThrownBy(() -> user.enable(user.id(), LATEST))
+        .isInstanceOf(CallerDisabledException.class);
+
+    assertThat(user.isDisabled()).isTrue();
+    assertThat(user.changedBy()).isEqualTo(ANOTHER);
+    assertThat(user.changedAt()).isEqualTo(LATER);
+
+    assertThatCode(() -> user.checkEnablingBy(ANOTHER)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void enablingYourOwnEnabledAccountChangesNothing() {
+    assertThatCode(() -> user.enable(user.id(), LATER)).doesNotThrowAnyException();
+
+    assertThat(user.isDisabled()).isFalse();
+    assertThat(user.changedBy()).isNull();
+    assertThat(user.changedAt()).isEqualTo(CREATED);
   }
 
   @Test
@@ -115,7 +164,7 @@ class UserTest {
   void aRefusedChangeLeavesTheAccountAsItWas() {
     assertRefused(
         () -> user.resetPassword("a new hash", user.id(), LATER), "CANNOT_RESET_OWN_PASSWORD");
-    assertRefused(() -> user.disable(user.id(), LATER), "CANNOT_DISABLE_OWN_ACCOUNT");
+    assertRefused(() -> user.disable(user, LATER), "CANNOT_DISABLE_OWN_ACCOUNT");
     assertRefused(
         () -> user.changePassword("a new hash", ANOTHER, LATER), "CAN_ONLY_CHANGE_OWN_PASSWORD");
 

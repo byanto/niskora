@@ -1,12 +1,15 @@
 package com.niskora.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.niskora.DatabaseTest;
+import com.niskora.common.ExpectedVersion;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -27,11 +30,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Users created at the same moment, against the real database (ENG-33). Hashing the password takes
- * a while between the checks and the insert, so without a guard both would get through. For a taken
- * login name the guard is the unique index, so that test holds both at the hashing, which makes
- * sure both pass the check first. The annotations match {@code FirstUserCommandTest}, so both share
- * one context.
+ * The user use cases and their locks, against the real database (ENG-33): users created at the same
+ * moment, the refusal of a change that a disabled user asks for, and the order in which users are
+ * locked for a change.
+ *
+ * <p>Hashing the password takes a while between the checks and the insert of a creation, so without
+ * a guard two creations at the same moment would both get through. For a taken login name the guard
+ * is the unique index, so that test holds both at the hashing, which makes sure both pass the check
+ * first. The annotations match {@code FirstUserCommandTest}, so both share one context.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @DatabaseTest
@@ -93,6 +99,66 @@ class UserServiceTest {
                     .extracting(Refusal::field, Refusal::code)
                     .containsExactly(tuple("loginName", "LOGIN_NAME_TAKEN")))
         .hasMessageEndingWith("is taken.");
+  }
+
+  @Test
+  void aDisabledUserDisablesNobodyElse() {
+    UUID rina = users.create("rina", "Rina Wulandari", PASSWORD);
+    UUID bayu = users.create("bayu", "Bayu Santoso", PASSWORD);
+    UUID sari = users.create("sari", "Sari Dewi", PASSWORD);
+    users.disable(bayu, new ExpectedVersion(0), rina);
+
+    // Version 7 is one sari never reached: the caller is refused before the version is compared.
+    for (long version : new long[] {0, 7}) {
+      assertThatThrownBy(() -> users.disable(sari, new ExpectedVersion(version), bayu))
+          .isInstanceOf(CallerDisabledException.class)
+          .hasMessage("The user who asks for this change is disabled.");
+
+      assertThat(repository.findById(sari))
+          .hasValueSatisfying(user -> {
+            assertThat(user.isDisabled()).isFalse();
+            assertThat(user.version()).isZero();
+          });
+    }
+  }
+
+  @Test
+  void aUserDisabledAMomentEarlierDoesNotEnableThemselves() {
+    UUID rina = users.create("rina", "Rina Wulandari", PASSWORD);
+    UUID bayu = users.create("bayu", "Bayu Santoso", PASSWORD);
+    users.disable(bayu, new ExpectedVersion(0), rina);
+
+    // Version 0 is the one from before the disable: the caller is refused before it is compared.
+    for (long version : new long[] {1, 0}) {
+      assertThatThrownBy(() -> users.enable(bayu, new ExpectedVersion(version), bayu))
+          .isInstanceOf(CallerDisabledException.class)
+          .hasMessage("The user who asks for this change is disabled.");
+
+      assertThat(repository.findById(bayu))
+          .hasValueSatisfying(user -> {
+            assertThat(user.isDisabled()).isTrue();
+            assertThat(user.version()).isEqualTo(1);
+          });
+    }
+  }
+
+  @Test
+  void usersAreLockedInTheOrderOfTheirIds() {
+    UUID lower = new UUID(0, 1);
+    UUID higher = new UUID(0, 2);
+    // Each save commits on its own. The higher id goes in first, so the rows lie in the table in
+    // the opposite order of their ids.
+    repository.save(new User(higher, "bayu", "Bayu Santoso", "any hash", clock.instant()));
+    repository.save(new User(lower, "rina", "Rina Wulandari", "any hash", clock.instant()));
+
+    // PostgreSQL sorts the rows first and then locks them as it returns them, so the order they
+    // come back in is the order they were locked in. That holds because nothing changes an id
+    // while the query waits for a lock.
+    List<User> locked =
+        new TransactionTemplate(transactionManager)
+            .execute(status -> repository.findAllForChange(List.of(higher, lower)));
+
+    assertThat(locked).extracting(User::id).containsExactly(lower, higher);
   }
 
   /**

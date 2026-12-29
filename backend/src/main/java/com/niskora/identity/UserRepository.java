@@ -1,6 +1,8 @@
 package com.niskora.identity;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -32,4 +34,13 @@ interface UserRepository extends JpaRepository<User, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("SELECT u FROM User u WHERE u.id = :id")
   Optional<User> findForChange(UUID id);
+
+  /**
+   * The users with these ids, each row locked as by {@link #findForChange}. The rows are locked in
+   * the order of their ids, whatever order the ids are given in, so two changes that need the same
+   * two users queue one behind the other instead of each holding one row and waiting for the other.
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT u FROM User u WHERE u.id IN (:ids) ORDER BY u.id")
+  List<User> findAllForChange(Collection<UUID> ids);
 }
