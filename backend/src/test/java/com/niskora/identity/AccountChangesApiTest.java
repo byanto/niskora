@@ -282,6 +282,26 @@ class AccountChangesApiTest {
   }
 
   @Test
+  void twoRequestsThatEndTheSameSessionBothAnswerAsWithoutOne() throws Exception {
+    // As if another request of the session had ended it a moment before this one does.
+    MockHttpSession endedTwice =
+        new MockHttpSession() {
+          @Override
+          public void invalidate() {
+            super.invalidate();
+            super.invalidate();
+          }
+        };
+    Browser bayus = new Browser(mvc).withSession(endedTwice).visit();
+    bayus.post(SessionController.PATH, login("bayu", BAYU_PASSWORD)).andExpect(status().isOk());
+    assertThat(bayus.sessionId()).isEqualTo(endedTwice.getId());
+
+    disableAndEnableBayu();
+
+    assertSessionEnded(bayus);
+  }
+
+  @Test
   void aLoginOvertakenByADisableAndAnEnableGivesNoSession() throws Exception {
     AtomicInteger passwordChecks = new AtomicInteger();
     // Both changes happen after the login has read the account and before it starts the session.

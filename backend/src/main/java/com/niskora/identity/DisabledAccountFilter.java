@@ -37,11 +37,15 @@ final class DisabledAccountFilter extends OncePerRequestFilter {
     if (authentication != null
         && authentication.getPrincipal() instanceof LoggedInUser user
         && !users.existsByIdAndDisabledFalseAndSessionVersion(user.id(), user.sessionVersion())) {
+      contextHolder.clearContext();
       HttpSession session = request.getSession(false);
       if (session != null) {
-        session.invalidate();
+        try {
+          session.invalidate();
+        } catch (IllegalStateException alreadyEnded) {
+          // Another request of this session has ended it in the meantime, which is all we want.
+        }
       }
-      contextHolder.clearContext();
     }
     chain.doFilter(request, response);
   }
