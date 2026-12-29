@@ -114,6 +114,7 @@ Four tasks, below the usual five: the fix for disable is one change, and splitti
 3. **Disabling yourself.** Caller and target are then one id, and `Set.of(id, id)` throws. Pinned by the existing `nobodyDisablesTheirOwnAccount`.
 4. **Disabling an unknown account.** The query now returns one row, the caller's, which must not be taken for the target. Pinned in Task 2 (`disablingAnUnknownAccountIsNotFound`).
 5. **The loser's key.** A refused disable must store no `Idempotency-Key`, or a retry after being enabled again replays the 401. Pinned in Task 1.
+6. **The version checked before the caller.** A disabled caller with a stale version must get the 401, not the 412. Pinned by the stale-version cases in Task 2 (`aDisabledUserDisablesNobodyElse`) and Task 3 (`aUserDisabledAMomentEarlierDoesNotEnableThemselves`).
 
 ---
 
@@ -141,9 +142,11 @@ SELECT count(*) - 1 FROM behind
 ```
 
 - [ ] **Step 1: Write the test.** Autowire `JdbcClient` and `PlatformTransactionManager`.
-  - Log bayu in too. In a `TransactionTemplate`, read `SELECT pg_backend_pid()` as the holder, then run `SELECT id FROM identity.users ORDER BY id FOR UPDATE`.
-  - Still inside it, start rina's `change(disable(bayu), null, "\"0\"", rinasKey)` and bayu's `change(disable(rina), null, "\"0\"", bayusKey)` on two threads. The keys are two different UUIDs the test knows.
+  - Log bayu in too. Open the executor for the two requests around the transaction, never inside it: closing an `ExecutorService` waits for its tasks, and these wait for the locks the transaction holds.
+  - In a `TransactionTemplate`, read `SELECT pg_backend_pid()` as the holder, then run `SELECT id FROM identity.users ORDER BY id FOR UPDATE`.
+  - Still inside it, start rina's `change(disable(bayu), null, "\"0\"", rinasKey)` and bayu's `change(disable(rina), null, "\"0\"", bayusKey)` on two threads of that executor. The keys are two different UUIDs the test knows.
   - Still inside it, wait at most 10 seconds with Awaitility until the query above is 2. Pass the holder in and never write `pg_backend_pid()` in the query: Awaitility polls on a thread of its own, so on another connection. Then let the transaction end. A timeout fails the test and ends the transaction too, so neither request is left waiting.
+  - After the transaction has ended, and before the first assertion, wait for both futures, at most 10 seconds each. The end of the transaction only lets the two requests go on: read too early, the database still shows two enabled accounts.
   - Assert, in this order: exactly one of the two accounts is enabled; the statuses are 200 and 401 in any order; the 401 has the code `UNAUTHORIZED`; the loser's target still has version 0; `SELECT key FROM common.idempotency_keys` returns exactly the key of the request that answered 200. A count of one would also pass if only the loser's key was stored.
   - Then: the winner's `GET` of `SessionController.PATH` is 200, the loser's is 401, and the loser's login answers `ACCOUNT_DISABLED`.
 - [ ] **Step 2: Run it five times.** `./mvnw test -Dtest=AccountChangesApiTest`. Expected each time: only the new test FAILS, on the first assertion, with 0 enabled accounts. **If it fails in any other way, such as a 500 or a timeout, stop and tell the maintainer:** the plan's reading of the bug is then wrong.
@@ -167,7 +170,7 @@ SELECT count(*) - 1 FROM behind
   - `aDisabledUserDisablesNobody`: with a disabled caller, `checkDisablingBy` and `disable` each throw `CallerDisabledException`, and the target's `isDisabled()`, `changedBy()` and `changedAt()` stay as they were.
   - `disablingYourOwnAccountIsRefusedAsThatEvenOnceDisabled`: a disabled user disabling themselves gets `CANNOT_DISABLE_OWN_ACCOUNT`.
 - [ ] **Step 2: Write the other failing tests.**
-  - `UserServiceTest`, `aDisabledUserDisablesNobodyElse`: with rina, bayu and sari, rina disables bayu. Then `users.disable(sari, version 0, bayu)` throws `CallerDisabledException`, and sari is still enabled at version 0.
+  - `UserServiceTest`, `aDisabledUserDisablesNobodyElse`: with rina, bayu and sari, rina disables bayu. Then `users.disable(sari, version 0, bayu)` throws `CallerDisabledException`, and sari is still enabled at version 0. The same call with version 7, which sari never reached, throws the same exception and leaves sari as they were: a version checked first would throw `VersionMismatchException`.
   - `AccountChangesApiTest`, `disablingAnUnknownAccountIsNotFound`: 404 with code `NOT_FOUND`. This one passes on today's code.
 - [ ] **Step 3: Implement the domain rule.** `checkDisablingBy` asks the own-account rule first, then `by.isDisabled()`. `disable` calls it before anything else and records `by.id()`. Run `./mvnw test -Dtest=UserTest` once Step 4 compiles. Expected: PASS.
 - [ ] **Step 4: Lock both rows.** `findAllForChange` is `SELECT u FROM User u WHERE u.id IN (:ids) ORDER BY u.id` with `PESSIMISTIC_WRITE`. Its Javadoc says why the order matters. `UserService.disable` calls it with `List.of(id, by)`, picks each user by id, and throws `NoSuchUserException` for a missing target. A missing caller is an `IllegalStateException`, since accounts are never deleted. Load neither user before the lock: the check must read what the lock returned.
@@ -193,7 +196,7 @@ No collision test is needed: the row lock that `enable` takes already makes it r
 - [ ] **Step 1: Write the failing tests.**
   - `UserTest`, `aDisabledUserNeverEnablesTheirOwnAccount`: on a disabled user, `checkEnablingBy(user.id())` and `enable(user.id(), LATEST)` each throw `CallerDisabledException`, and `isDisabled()`, `changedBy()` and `changedAt()` stay as they were. Another user's id passes the check.
   - `UserTest`, `enablingYourOwnEnabledAccountChangesNothing`: no exception, and `changedBy()` and `changedAt()` stay. This one passes on today's code.
-  - `UserServiceTest`, `aUserDisabledAMomentEarlierDoesNotEnableThemselves`: rina disables bayu, then `users.enable(bayu, version 1, bayu)` throws `CallerDisabledException`, and bayu is still disabled at version 1.
+  - `UserServiceTest`, `aUserDisabledAMomentEarlierDoesNotEnableThemselves`: rina disables bayu, then `users.enable(bayu, version 1, bayu)` throws `CallerDisabledException`, and bayu is still disabled at version 1. The same call with version 0, the one from before the disable, throws the same exception and leaves bayu as they were.
 - [ ] **Step 2: Run them.** `./mvnw test -Dtest='UserTest,UserServiceTest'`. Expected: does not compile, `checkEnablingBy` is missing.
 - [ ] **Step 3: Implement.** `checkEnablingBy` throws when the account is disabled and `by` is its own id. `UserService.enable` calls it after loading the user and before the version check. Run `./mvnw test -Dtest='com.niskora.identity.*Test,NamingRulesTest'`. Expected: PASS.
 - [ ] **Step 4: Commit.** `git commit -m "fix: refuse a disabled user who enables their own account (PLT-16)"`
