@@ -135,6 +135,7 @@ class UserService {
   @Transactional
   User enable(UUID id, ExpectedVersion version, UUID by) {
     User user = forChange(id);
+    user.checkEnablingBy(by);
     checkVersion(user, version);
     user.enable(by, now());
     return repository.saveAndFlush(user);

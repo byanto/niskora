@@ -159,10 +159,22 @@ class User {
   }
 
   /**
+   * Refuses a disabled user enabling their own account, which would undo another user's disable
+   * (PLT-16). It holds only when this account is read with its row locked: otherwise another user
+   * may be disabling it at the same moment.
+   */
+  void checkEnablingBy(UUID by) {
+    if (disabled && id.equals(by)) {
+      throw new CallerDisabledException();
+    }
+  }
+
+  /**
    * Enables a disabled account, so it can log in again (PLT-16). An account already enabled is left
-   * as it is.
+   * as it is. Refused as {@link #checkEnablingBy} says.
    */
   void enable(UUID by, Instant at) {
+    checkEnablingBy(by);
     if (disabled) {
       disabled = false;
       changed(by, at);

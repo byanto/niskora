@@ -119,6 +119,26 @@ class UserServiceTest {
     }
   }
 
+  @Test
+  void aUserDisabledAMomentEarlierDoesNotEnableThemselves() {
+    UUID rina = users.create("rina", "Rina Wulandari", PASSWORD);
+    UUID bayu = users.create("bayu", "Bayu Santoso", PASSWORD);
+    users.disable(bayu, new ExpectedVersion(0), rina);
+
+    // Version 0 is the one from before the disable: the caller is refused before it is compared.
+    for (long version : new long[] {1, 0}) {
+      assertThatThrownBy(() -> users.enable(bayu, new ExpectedVersion(version), bayu))
+          .isInstanceOf(CallerDisabledException.class)
+          .hasMessage("The account that asks for this change is disabled.");
+
+      assertThat(repository.findById(bayu))
+          .hasValueSatisfying(user -> {
+            assertThat(user.isDisabled()).isTrue();
+            assertThat(user.version()).isEqualTo(1);
+          });
+    }
+  }
+
   /**
    * Hashes as the given encoder does, once two hashings have been asked for. The password is hashed
    * after the login name is checked and before the user is inserted, so neither of two creations

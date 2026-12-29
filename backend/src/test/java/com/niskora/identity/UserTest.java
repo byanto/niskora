@@ -121,6 +121,31 @@ class UserTest {
   }
 
   @Test
+  void aDisabledUserNeverEnablesTheirOwnAccount() {
+    user.disable(another, LATER);
+
+    assertThatThrownBy(() -> user.checkEnablingBy(user.id()))
+        .isInstanceOf(CallerDisabledException.class);
+    assertThatThrownBy(() -> user.enable(user.id(), LATEST))
+        .isInstanceOf(CallerDisabledException.class);
+
+    assertThat(user.isDisabled()).isTrue();
+    assertThat(user.changedBy()).isEqualTo(ANOTHER);
+    assertThat(user.changedAt()).isEqualTo(LATER);
+
+    assertThatCode(() -> user.checkEnablingBy(ANOTHER)).doesNotThrowAnyException();
+  }
+
+  @Test
+  void enablingYourOwnEnabledAccountChangesNothing() {
+    assertThatCode(() -> user.enable(user.id(), LATER)).doesNotThrowAnyException();
+
+    assertThat(user.isDisabled()).isFalse();
+    assertThat(user.changedBy()).isNull();
+    assertThat(user.changedAt()).isEqualTo(CREATED);
+  }
+
+  @Test
   void aNewPasswordRecordsWhoSetItAndWhen() {
     user.resetPassword("a reset hash", ANOTHER, LATER);
 
