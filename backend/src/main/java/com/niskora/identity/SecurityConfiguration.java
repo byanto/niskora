@@ -148,6 +148,7 @@ class SecurityConfiguration {
                     user.loginName(),
                     user.fullName(),
                     !user.isDisabled(),
+                    user.sessionVersion(),
                     user.passwordHash()))
             .orElseThrow(() -> new UsernameNotFoundException("No user has this login name."));
   }

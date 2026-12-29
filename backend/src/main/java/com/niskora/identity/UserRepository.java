@@ -24,8 +24,11 @@ interface UserRepository extends JpaRepository<User, UUID> {
   @Query(value = "LOCK TABLE identity.users IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
   void lockAgainstNewUsers();
 
-  /** Whether the user with this id exists and may use the app: their account is not disabled. */
-  boolean existsByIdAndDisabledFalse(UUID id);
+  /**
+   * Whether a session of the user with this id may go on using the app: their account exists, is
+   * not disabled, and still has the session version the session was opened with (PLT-20).
+   */
+  boolean existsByIdAndDisabledFalseAndSessionVersion(UUID id, long sessionVersion);
 
   /**
    * The user with this id, with their row locked until this transaction ends, so the version a

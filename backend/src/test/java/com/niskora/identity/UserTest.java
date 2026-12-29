@@ -93,6 +93,24 @@ class UserTest {
     assertThat(user.isDisabled()).isTrue();
     assertThat(user.changedBy()).isEqualTo(ANOTHER);
     assertThat(user.changedAt()).isEqualTo(LATER);
+    assertThat(user.sessionVersion()).isEqualTo(1);
+  }
+
+  @Test
+  void disablingAnEnabledAccountRaisesTheSessionVersion() {
+    assertThat(user.sessionVersion()).isZero();
+
+    user.disable(another, LATER);
+
+    assertThat(user.sessionVersion()).isEqualTo(1);
+
+    user.enable(ANOTHER, LATEST);
+
+    assertThat(user.sessionVersion()).isEqualTo(1);
+
+    user.disable(another, LATEST.plus(Duration.ofHours(1)));
+
+    assertThat(user.sessionVersion()).isEqualTo(2);
   }
 
   @Test
@@ -161,6 +179,20 @@ class UserTest {
   }
 
   @Test
+  void aNewPasswordKeepsTheSessionVersion() {
+    user.disable(another, LATER);
+    user.enable(ANOTHER, LATEST);
+
+    user.resetPassword("a reset hash", ANOTHER, LATEST);
+
+    assertThat(user.sessionVersion()).isEqualTo(1);
+
+    user.changePassword("a chosen hash", user.id(), LATEST);
+
+    assertThat(user.sessionVersion()).isEqualTo(1);
+  }
+
+  @Test
   void aRefusedChangeLeavesTheAccountAsItWas() {
     assertRefused(
         () -> user.resetPassword("a new hash", user.id(), LATER), "CANNOT_RESET_OWN_PASSWORD");
@@ -172,6 +204,7 @@ class UserTest {
     assertThat(user.isDisabled()).isFalse();
     assertThat(user.changedBy()).isNull();
     assertThat(user.changedAt()).isEqualTo(CREATED);
+    assertThat(user.sessionVersion()).isZero();
   }
 
   private static void assertRefused(ThrowingCallable change, String code) {

@@ -41,6 +41,10 @@ class User {
   @Column(name = "is_disabled")
   private boolean disabled;
 
+  /** Raised when an enabled account is disabled, so its sessions stay ended (PLT-20). */
+  @Column(name = "session_version")
+  private long sessionVersion;
+
   /** When the latest change was made: when the account was created, until it is changed. */
   @Column(name = "changed_at")
   private Instant changedAt;
@@ -88,6 +92,10 @@ class User {
 
   boolean isDisabled() {
     return disabled;
+  }
+
+  long sessionVersion() {
+    return sessionVersion;
   }
 
   Instant changedAt() {
@@ -147,13 +155,14 @@ class User {
 
   /**
    * Disables the account (PLT-20): it cannot log in, and its open sessions end at once, on their
-   * next request. An account already disabled is left as it is. Refused as {@link
-   * #checkDisablingBy} says.
+   * next request, and stay ended once it is enabled again. An account already disabled is left as
+   * it is. Refused as {@link #checkDisablingBy} says.
    */
   void disable(User by, Instant at) {
     checkDisablingBy(by);
     if (!disabled) {
       disabled = true;
+      sessionVersion++;
       changed(by.id(), at);
     }
   }
@@ -170,8 +179,9 @@ class User {
   }
 
   /**
-   * Enables a disabled account, so it can log in again (PLT-16). An account already enabled is left
-   * as it is. Refused as {@link #checkEnablingBy} says.
+   * Enables a disabled account, so it can log in again (PLT-16). Its sessions from before the
+   * disable stay ended. An account already enabled is left as it is. Refused as {@link
+   * #checkEnablingBy} says.
    */
   void enable(UUID by, Instant at) {
     checkEnablingBy(by);
