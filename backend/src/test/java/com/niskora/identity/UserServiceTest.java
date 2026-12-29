@@ -30,11 +30,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Users created at the same moment, against the real database (ENG-33). Hashing the password takes
- * a while between the checks and the insert, so without a guard both would get through. For a taken
- * login name the guard is the unique index, so that test holds both at the hashing, which makes
- * sure both pass the check first. The annotations match {@code FirstUserCommandTest}, so both share
- * one context.
+ * The user use cases and their locks, against the real database (ENG-33): users created at the same
+ * moment, the refusal of a change that a disabled user asks for, and the order in which users are
+ * locked for a change.
+ *
+ * <p>Hashing the password takes a while between the checks and the insert of a creation, so without
+ * a guard two creations at the same moment would both get through. For a taken login name the guard
+ * is the unique index, so that test holds both at the hashing, which makes sure both pass the check
+ * first. The annotations match {@code FirstUserCommandTest}, so both share one context.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @DatabaseTest
@@ -109,7 +112,7 @@ class UserServiceTest {
     for (long version : new long[] {0, 7}) {
       assertThatThrownBy(() -> users.disable(sari, new ExpectedVersion(version), bayu))
           .isInstanceOf(CallerDisabledException.class)
-          .hasMessage("The account that asks for this change is disabled.");
+          .hasMessage("The user who asks for this change is disabled.");
 
       assertThat(repository.findById(sari))
           .hasValueSatisfying(user -> {
@@ -129,7 +132,7 @@ class UserServiceTest {
     for (long version : new long[] {1, 0}) {
       assertThatThrownBy(() -> users.enable(bayu, new ExpectedVersion(version), bayu))
           .isInstanceOf(CallerDisabledException.class)
-          .hasMessage("The account that asks for this change is disabled.");
+          .hasMessage("The user who asks for this change is disabled.");
 
       assertThat(repository.findById(bayu))
           .hasValueSatisfying(user -> {

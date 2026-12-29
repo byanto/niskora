@@ -160,7 +160,7 @@ class User {
 
   /**
    * Refuses a disabled user enabling their own account, which would undo another user's disable
-   * (PLT-16). It holds only when this account is read with its row locked: otherwise another user
+   * (PLT-20). It holds only when this account is read with its row locked: otherwise another user
    * may be disabling it at the same moment.
    */
   void checkEnablingBy(UUID by) {

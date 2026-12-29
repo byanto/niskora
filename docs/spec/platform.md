@@ -49,7 +49,7 @@ _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues
 - **PLT-17** Any user can change their own password, giving their current one. A wrong current password counts as a failed login (PLT-19).
 - **PLT-18** The first account is created with a command on the server.
 - **PLT-19** Repeated failed logins are slowed down.
-- **PLT-20** A disabled account cannot log in, and its open sessions end at once. An account is never deleted, so everything it did keeps its name. Nobody can disable their own account, and a disable goes through only if the account asking for it is still enabled at the moment it is saved. So of two users who disable each other at the same moment only one succeeds, and at least one account can always log in. A disabled account is enabled by another user, never by its own.
+- **PLT-20** A disabled account cannot log in, and its open sessions end at once. An account is never deleted, so everything it did keeps its name. Nobody can disable their own account, and a disable goes through only if the user asking for it is still enabled at the moment it is saved. So of two users who disable each other at the same moment only one succeeds, and at least one account can always log in. A disabled account is enabled by another user, never by its own.
 
 _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues/12), [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26), [Main screens and navigation](https://github.com/byanto/niskora/issues/25), [Customer location analysis](https://github.com/byanto/niskora/issues/10), [Final review of the v1 spec](https://github.com/byanto/niskora/issues/36)._
 
