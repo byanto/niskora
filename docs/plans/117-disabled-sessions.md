@@ -128,7 +128,8 @@ In every test, "disabled and enabled" means rina's `change(disable(bayu), null, 
 - [ ] **Step 1: Write the failing tests in `UserTest`.**
   - `everyDisableRaisesTheSessionVersion`: 0 for a new user, 1 after a disable, still 1 after an enable, 2 after the next disable.
   - `disablingADisabledAccountKeepsWhoDisabledItAndWhen` also asserts 1.
-  - `aNewPasswordRecordsWhoSetItAndWhen` and `aRefusedChangeLeavesTheAccountAsItWas` also assert 0.
+  - `aNewPasswordKeepsTheSessionVersion`: the user is disabled and enabled first, so the number is 1. It is still 1 after `resetPassword` and after `changePassword`. Starting from 0 would miss a password change that sets the number back and so revives ended sessions.
+  - `aRefusedChangeLeavesTheAccountAsItWas` also asserts 0.
 - [ ] **Step 2: Run them.** `./mvnw test -Dtest=UserTest`. Expected: does not compile, `sessionVersion` is missing.
 - [ ] **Step 3: Implement.** Raise the field inside the existing `if (!disabled)` of `disable`. The migration adds the column from the Global Constraints, with a comment that says what the number is for and why the default stays. Run the command again. Expected: PASS.
 - [ ] **Step 4: Check the mapping.** `./mvnw test -Dtest=UserServiceTest`. Expected: PASS. Hibernate validates the column against the migration when the context starts (ENG-63).
