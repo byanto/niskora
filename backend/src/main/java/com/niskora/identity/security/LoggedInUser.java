@@ -21,14 +21,21 @@ public final class LoggedInUser implements UserDetails, CredentialsContainer {
   private final String loginName;
   private final String fullName;
   private final boolean enabled;
+  private final long sessionVersion;
   private @Nullable String passwordHash;
 
   public LoggedInUser(
-      UUID id, String loginName, String fullName, boolean enabled, @Nullable String passwordHash) {
+      UUID id,
+      String loginName,
+      String fullName,
+      boolean enabled,
+      long sessionVersion,
+      @Nullable String passwordHash) {
     this.id = id;
     this.loginName = loginName;
     this.fullName = fullName;
     this.enabled = enabled;
+    this.sessionVersion = sessionVersion;
     this.passwordHash = passwordHash;
   }
 
@@ -42,6 +49,14 @@ public final class LoggedInUser implements UserDetails, CredentialsContainer {
 
   public String fullName() {
     return fullName;
+  }
+
+  /**
+   * The account's session version when it logged in (PLT-20). Each disable raises the account's, so
+   * a session that holds an older one has ended.
+   */
+  public long sessionVersion() {
+    return sessionVersion;
   }
 
   @Override

@@ -35,7 +35,7 @@ final class DisabledAccountFilter extends OncePerRequestFilter {
     Authentication authentication = contextHolder.getContext().getAuthentication();
     if (authentication != null
         && authentication.getPrincipal() instanceof LoggedInUser user
-        && !users.existsByIdAndDisabledFalse(user.id())) {
+        && !users.existsByIdAndDisabledFalseAndSessionVersion(user.id(), user.sessionVersion())) {
       HttpSession session = request.getSession(false);
       if (session != null) {
         session.invalidate();
