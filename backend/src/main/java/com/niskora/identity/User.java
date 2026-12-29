@@ -41,6 +41,10 @@ class User {
   @Column(name = "is_disabled")
   private boolean disabled;
 
+  /** Raised by each disable, so a session opened before it stays ended (PLT-20). */
+  @Column(name = "session_version")
+  private long sessionVersion;
+
   /** When the latest change was made: when the account was created, until it is changed. */
   @Column(name = "changed_at")
   private Instant changedAt;
@@ -88,6 +92,10 @@ class User {
 
   boolean isDisabled() {
     return disabled;
+  }
+
+  long sessionVersion() {
+    return sessionVersion;
   }
 
   Instant changedAt() {
@@ -154,6 +162,7 @@ class User {
     checkDisablingBy(by);
     if (!disabled) {
       disabled = true;
+      sessionVersion++;
       changed(by.id(), at);
     }
   }
