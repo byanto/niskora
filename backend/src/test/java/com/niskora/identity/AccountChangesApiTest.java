@@ -47,7 +47,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Changing an account over HTTP (PLT-16, PLT-17, PLT-20): resetting another user's password,
  * disabling and enabling an account, and changing your own password, each a verb sub-path (ENG-70)
  * that names the version it is based on (ENG-87). Each test drives the API as the browser does,
- * logged in as rina, with bayu as the other user.
+ * logged in as rina, with bayu as the other user. The one exception is the login overtaken by a
+ * disable, which calls {@link LoginService} itself to act between its steps.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -223,14 +224,23 @@ class AccountChangesApiTest {
         .andExpect(jsonPath("$.isDisabled").value(true))
         .andExpect(jsonPath("$.version").value(1));
 
-    bayus
-        .get(SessionController.PATH)
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    assertSessionEnded(bayus);
     logInFails("bayu", BAYU_PASSWORD, "ACCOUNT_DISABLED");
     // Only the right password learns that the account is disabled.
     logInFails("bayu", "a wrong password", "BAD_CREDENTIALS");
     rinas.get(USERS + "/" + bayu).andExpect(jsonPath("$.isDisabled").value(true));
+  }
+
+  @Test
+  void aSessionEndsWhenItsAccountIsMarkedDisabledAndNothingElseChanges() throws Exception {
+    Browser bayus = logIn("bayu", BAYU_PASSWORD);
+
+    // As the previous release disables an account, which does not know the session version.
+    jdbc.sql("UPDATE identity.users SET is_disabled = true WHERE id = :id")
+        .param("id", bayu)
+        .update();
+
+    assertSessionEnded(bayus);
   }
 
   @Test

@@ -97,7 +97,7 @@ class UserTest {
   }
 
   @Test
-  void everyDisableRaisesTheSessionVersion() {
+  void disablingAnEnabledAccountRaisesTheSessionVersion() {
     assertThat(user.sessionVersion()).isZero();
 
     user.disable(another, LATER);
