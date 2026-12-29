@@ -52,8 +52,8 @@ public final class LoggedInUser implements UserDetails, CredentialsContainer {
   }
 
   /**
-   * The account's session version when it logged in (PLT-20). Each disable raises the account's, so
-   * a session that holds an older one has ended.
+   * The account's session version when it logged in (PLT-20). Disabling an enabled account raises
+   * it, so a session that holds an older one has ended.
    */
   public long sessionVersion() {
     return sessionVersion;
@@ -76,8 +76,8 @@ public final class LoggedInUser implements UserDetails, CredentialsContainer {
   }
 
   /**
-   * Whether the account was enabled when it logged in (PLT-20). A session that outlives it being
-   * disabled is ended by {@code DisabledAccountFilter}.
+   * Whether the account was enabled when it logged in (PLT-20). {@code DisabledAccountFilter} ends
+   * a session whose account has been disabled since.
    */
   @Override
   public boolean isEnabled() {

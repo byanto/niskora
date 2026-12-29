@@ -14,9 +14,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Ends the open sessions of a disabled account at once (PLT-20). Every request of a session asks
- * whether its account may still use the app, so a session that outlives its account being disabled
- * ends on its next request, which is then answered as one without a session. The question is one
- * lookup by primary key, and holds however many sessions or machines there are.
+ * whether its account may still use the app, so a session ends when its account is disabled, or has
+ * been since the login, even if it is enabled again. It ends on its next request, which is then
+ * answered as one without a session. The question is one lookup by primary key, and holds however
+ * many sessions or machines there are.
  */
 final class DisabledAccountFilter extends OncePerRequestFilter {
 
