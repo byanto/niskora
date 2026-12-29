@@ -9,16 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.niskora.DatabaseTest;
+import com.niskora.common.ExpectedVersion;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +30,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -57,6 +69,16 @@ class AccountChangesApiTest {
   @Autowired JdbcClient jdbc;
 
   @Autowired PlatformTransactionManager transactionManager;
+
+  @Autowired UserDetailsService userDetailsService;
+
+  @Autowired LoginThrottle throttle;
+
+  @Autowired SecurityContextRepository contextRepository;
+
+  @Autowired CookieCsrfTokenRepository csrfTokenRepository;
+
+  @Autowired PasswordEncoder passwordEncoder;
 
   private UUID rina;
   private UUID bayu;
@@ -221,6 +243,98 @@ class AccountChangesApiTest {
         .andExpect(jsonPath("$.isDisabled").value(false))
         .andExpect(jsonPath("$.version").value(2));
     logIn("bayu", BAYU_PASSWORD);
+  }
+
+  @Test
+  void aSessionOpenedBeforeADisableStaysEndedOnceTheAccountIsEnabled() throws Exception {
+    Browser laptop = logIn("bayu", BAYU_PASSWORD);
+    Browser phone = logIn("bayu", BAYU_PASSWORD);
+
+    disableAndEnableBayu();
+
+    assertSessionEnded(laptop);
+    assertSessionEnded(phone);
+  }
+
+  @Test
+  void aSessionOpenedBeforeADisableChangesNothingOnceTheAccountIsEnabled() throws Exception {
+    Browser bayus = logIn("bayu", BAYU_PASSWORD);
+
+    disableAndEnableBayu();
+
+    bayus
+        .change(reset(rina), password(NEW_PASSWORD), "\"0\"")
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    rinas.get(USERS + "/" + rina).andExpect(header().string("ETag", "\"0\""));
+  }
+
+  @Test
+  void aLoginAfterTheAccountIsEnabledLastsUntilTheNextDisable() throws Exception {
+    disableAndEnableBayu();
+    Browser bayus = logIn("bayu", BAYU_PASSWORD);
+    bayus.get(SessionController.PATH).andExpect(status().isOk());
+
+    rinas.change(disable(bayu), null, "\"2\"").andExpect(status().isOk());
+    rinas.change(enable(bayu), null, "\"3\"").andExpect(status().isOk());
+
+    assertSessionEnded(bayus);
+  }
+
+  @Test
+  void aLoginOvertakenByADisableAndAnEnableGivesNoSession() throws Exception {
+    AtomicInteger passwordChecks = new AtomicInteger();
+    // Both changes happen after the login has read the account and before it starts the session.
+    PasswordEncoder overtaken =
+        new PasswordEncoder() {
+          @Override
+          public @Nullable String encode(@Nullable CharSequence rawPassword) {
+            return passwordEncoder.encode(rawPassword);
+          }
+
+          @Override
+          public boolean matches(
+              @Nullable CharSequence rawPassword, @Nullable String encodedPassword) {
+            passwordChecks.incrementAndGet();
+            users.disable(bayu, new ExpectedVersion(0), rina);
+            users.enable(bayu, new ExpectedVersion(1), rina);
+            return passwordEncoder.matches(rawPassword, encodedPassword);
+          }
+        };
+    LoginService logins =
+        new LoginService(
+            userDetailsService, overtaken, throttle, contextRepository, csrfTokenRepository);
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    try {
+      logins.logIn("bayu", BAYU_PASSWORD, request, new MockHttpServletResponse());
+    } finally {
+      // logIn leaves the user on this thread, which the test keeps using.
+      SecurityContextHolder.clearContext();
+    }
+
+    assertThat(passwordChecks).hasValue(1);
+    MockHttpSession session = (MockHttpSession) Objects.requireNonNull(request.getSession(false));
+    assertSessionEnded(new Browser(mvc).withSession(session));
+  }
+
+  @Test
+  void disablingAnAccountEndsNoOtherUsersSession() throws Exception {
+    users.create("sari", "Sari Dewi", PASSWORD);
+    Browser saris = logIn("sari", PASSWORD);
+
+    rinas.change(disable(bayu), null, "\"0\"").andExpect(status().isOk());
+
+    saris.get(SessionController.PATH).andExpect(status().isOk());
+    rinas.get(SessionController.PATH).andExpect(status().isOk());
+  }
+
+  @Test
+  void aRefusedDisableLeavesTheOpenSessionsAsTheyWere() throws Exception {
+    Browser bayus = logIn("bayu", BAYU_PASSWORD);
+
+    rinas.change(disable(bayu), null, STALE).andExpect(status().isPreconditionFailed());
+
+    bayus.get(SessionController.PATH).andExpect(status().isOk());
   }
 
   @Test
@@ -503,6 +617,19 @@ class AccountChangesApiTest {
         .param("holder", holder)
         .query(Integer.class)
         .single();
+  }
+
+  /** Rina disables bayu and enables the account again, with no request from bayu in between. */
+  private void disableAndEnableBayu() throws Exception {
+    rinas.change(disable(bayu), null, "\"0\"").andExpect(status().isOk());
+    rinas.change(enable(bayu), null, "\"1\"").andExpect(status().isOk());
+  }
+
+  private static void assertSessionEnded(Browser browser) throws Exception {
+    browser
+        .get(SessionController.PATH)
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
   private Browser logIn(String loginName, String password) throws Exception {
