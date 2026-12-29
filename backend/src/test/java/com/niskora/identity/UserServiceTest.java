@@ -139,6 +139,25 @@ class UserServiceTest {
     }
   }
 
+  @Test
+  void usersAreLockedInTheOrderOfTheirIds() {
+    UUID lower = new UUID(0, 1);
+    UUID higher = new UUID(0, 2);
+    // Each save commits on its own. The higher id goes in first, so the rows lie in the table in
+    // the opposite order of their ids.
+    repository.save(new User(higher, "bayu", "Bayu Santoso", "any hash", clock.instant()));
+    repository.save(new User(lower, "rina", "Rina Wulandari", "any hash", clock.instant()));
+
+    // PostgreSQL sorts the rows first and then locks them as it returns them, so the order they
+    // come back in is the order they were locked in. That holds because nothing changes an id
+    // while the query waits for a lock.
+    List<User> locked =
+        new TransactionTemplate(transactionManager)
+            .execute(status -> repository.findAllForChange(List.of(higher, lower)));
+
+    assertThat(locked).extracting(User::id).containsExactly(lower, higher);
+  }
+
   /**
    * Hashes as the given encoder does, once two hashings have been asked for. The password is hashed
    * after the login name is checked and before the user is inserted, so neither of two creations

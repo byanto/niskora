@@ -251,9 +251,11 @@ class AccountChangesApiTest {
 
     List<Future<ResultActions>> running = new ArrayList<>();
     List<ResultActions> answers = new ArrayList<>();
-    // Closing the executor waits for its tasks, and these wait for the locks of the transaction,
-    // so the transaction has to end inside it.
-    try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+    // The requests wait for the locks of the transaction, so it has to end before anything waits
+    // for them to finish. The executor is not closed, since close() waits without a limit: what
+    // still runs at the end is cancelled, and given a limited time to stop.
+    ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    try {
       // Started together, one request could finish before the other one is let in, which would
       // then be refused at the door. So both rows are held here until both requests wait for them.
       new TransactionTemplate(transactionManager)
@@ -276,6 +278,14 @@ class AccountChangesApiTest {
       // The end of the transaction only lets the requests go on.
       for (Future<ResultActions> request : running) {
         answers.add(request.get(10, TimeUnit.SECONDS));
+      }
+    } finally {
+      executor.shutdownNow();
+      try {
+        executor.awaitTermination(10, TimeUnit.SECONDS);
+      } catch (InterruptedException interrupted) {
+        // Thrown on from here, it would take the place of what made the test fail.
+        Thread.currentThread().interrupt();
       }
     }
 
