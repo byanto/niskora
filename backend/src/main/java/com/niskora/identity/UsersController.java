@@ -163,6 +163,9 @@ class UsersController {
     } catch (NoSuchUserException missing) {
       throw new ErrorResponseException(
           HttpStatus.NOT_FOUND, Problems.of(HttpStatus.NOT_FOUND), missing);
+    } catch (CallerDisabledException disabled) {
+      throw new ErrorResponseException(
+          HttpStatus.UNAUTHORIZED, Problems.of(HttpStatus.UNAUTHORIZED), disabled);
     } catch (VersionMismatchException mismatch) {
       throw new ErrorResponseException(
           HttpStatus.PRECONDITION_FAILED,

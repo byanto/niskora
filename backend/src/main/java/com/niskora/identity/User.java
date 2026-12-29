@@ -117,12 +117,17 @@ class User {
   }
 
   /**
-   * Refuses a user disabling their own account, so at least one account can always log in (PLT-20).
+   * Refuses a user disabling their own account, and then a user whose own account is disabled, so
+   * at least one account can always log in (PLT-20). The second holds only when {@code by} is read
+   * with its row locked: otherwise another user may be disabling them at the same moment.
    */
-  void checkDisablingBy(UUID by) {
-    if (id.equals(by)) {
+  void checkDisablingBy(User by) {
+    if (id.equals(by.id())) {
       throw new UserRefusedException(
           "CANNOT_DISABLE_OWN_ACCOUNT", "Nobody can disable their own account.");
+    }
+    if (by.isDisabled()) {
+      throw new CallerDisabledException();
     }
   }
 
@@ -142,13 +147,14 @@ class User {
 
   /**
    * Disables the account (PLT-20): it cannot log in, and its open sessions end at once, on their
-   * next request. An account already disabled is left as it is.
+   * next request. An account already disabled is left as it is. Refused as {@link
+   * #checkDisablingBy} says.
    */
-  void disable(UUID by, Instant at) {
+  void disable(User by, Instant at) {
     checkDisablingBy(by);
     if (!disabled) {
       disabled = true;
-      changed(by, at);
+      changed(by.id(), at);
     }
   }
 

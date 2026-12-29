@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
@@ -111,13 +112,21 @@ class UserService {
     return repository.saveAndFlush(user);
   }
 
-  /** Disables another user's account ({@link User#disable}). */
+  /**
+   * Disables another user's account ({@link User#disable}). The caller's row is locked with the
+   * account's, so of two users disabling each other the second reads that it has been disabled.
+   */
   @Transactional
   User disable(UUID id, ExpectedVersion version, UUID by) {
-    User user = forChange(id);
-    user.checkDisablingBy(by);
+    // Neither user may be read before this, or the check would see them as they were then.
+    List<User> locked = repository.findAllForChange(List.of(id, by));
+    User user = withId(locked, id).orElseThrow(() -> new NoSuchUserException(id));
+    User caller =
+        withId(locked, by)
+            .orElseThrow(() -> new IllegalStateException("The caller " + by + " has no account."));
+    user.checkDisablingBy(caller);
     checkVersion(user, version);
-    user.disable(by, now());
+    user.disable(caller, now());
     // Hibernate writes nothing for an unchanged user, so its version stays.
     return repository.saveAndFlush(user);
   }
@@ -134,6 +143,10 @@ class UserService {
   /** The user to change, with their row locked until the change is saved. */
   private User forChange(UUID id) {
     return repository.findForChange(id).orElseThrow(() -> new NoSuchUserException(id));
+  }
+
+  private static Optional<User> withId(List<User> users, UUID id) {
+    return users.stream().filter(user -> user.id().equals(id)).findFirst();
   }
 
   /** Refuses a change based on a version older than the account's, naming the latest change. */

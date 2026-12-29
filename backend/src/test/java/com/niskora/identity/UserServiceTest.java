@@ -1,12 +1,15 @@
 package com.niskora.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.niskora.DatabaseTest;
+import com.niskora.common.ExpectedVersion;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
@@ -93,6 +96,27 @@ class UserServiceTest {
                     .extracting(Refusal::field, Refusal::code)
                     .containsExactly(tuple("loginName", "LOGIN_NAME_TAKEN")))
         .hasMessageEndingWith("is taken.");
+  }
+
+  @Test
+  void aDisabledUserDisablesNobodyElse() {
+    UUID rina = users.create("rina", "Rina Wulandari", PASSWORD);
+    UUID bayu = users.create("bayu", "Bayu Santoso", PASSWORD);
+    UUID sari = users.create("sari", "Sari Dewi", PASSWORD);
+    users.disable(bayu, new ExpectedVersion(0), rina);
+
+    // Version 7 is one sari never reached: the caller is refused before the version is compared.
+    for (long version : new long[] {0, 7}) {
+      assertThatThrownBy(() -> users.disable(sari, new ExpectedVersion(version), bayu))
+          .isInstanceOf(CallerDisabledException.class)
+          .hasMessage("The account that asks for this change is disabled.");
+
+      assertThat(repository.findById(sari))
+          .hasValueSatisfying(user -> {
+            assertThat(user.isDisabled()).isFalse();
+            assertThat(user.version()).isZero();
+          });
+    }
   }
 
   /**

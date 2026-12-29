@@ -183,6 +183,14 @@ class AccountChangesApiTest {
   }
 
   @Test
+  void disablingAnUnknownAccountIsNotFound() throws Exception {
+    rinas
+        .change(disable(UUID.randomUUID()), null, "\"0\"")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
   void aDisabledAccountsOpenSessionsEndAtOnceAndItCannotLogIn() throws Exception {
     Browser bayus = logIn("bayu", BAYU_PASSWORD);
 
