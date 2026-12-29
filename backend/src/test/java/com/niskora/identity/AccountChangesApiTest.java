@@ -1,5 +1,7 @@
 package com.niskora.identity;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -7,14 +9,27 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.niskora.DatabaseTest;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Changing an account over HTTP (PLT-16, PLT-17, PLT-20): resetting another user's password,
@@ -38,6 +53,10 @@ class AccountChangesApiTest {
   @Autowired MockMvc mvc;
 
   @Autowired UserService users;
+
+  @Autowired JdbcClient jdbc;
+
+  @Autowired PlatformTransactionManager transactionManager;
 
   private UUID rina;
   private UUID bayu;
@@ -217,6 +236,73 @@ class AccountChangesApiTest {
   }
 
   @Test
+  void ofTwoUsersWhoDisableEachOtherAtTheSameMomentOneStaysEnabled() throws Exception {
+    Browser bayus = logIn("bayu", BAYU_PASSWORD);
+    UUID rinasKey = UUID.randomUUID();
+    UUID bayusKey = UUID.randomUUID();
+
+    List<Future<ResultActions>> running = new ArrayList<>();
+    List<ResultActions> answers = new ArrayList<>();
+    // Closing the executor waits for its tasks, and these wait for the locks of the transaction,
+    // so the transaction has to end inside it.
+    try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      // Started together, one request could finish before the other one is let in, which would
+      // then be refused at the door. So both rows are held here until both requests wait for them.
+      new TransactionTemplate(transactionManager)
+          .executeWithoutResult(transaction -> {
+            int holder = jdbc.sql("SELECT pg_backend_pid()").query(Integer.class).single();
+            jdbc.sql("SELECT id FROM identity.users ORDER BY id FOR UPDATE")
+                .query(UUID.class)
+                .list();
+            running.add(
+                executor.submit(() -> rinas.change(disable(bayu), null, "\"0\"", rinasKey)));
+            running.add(
+                executor.submit(() -> bayus.change(disable(rina), null, "\"0\"", bayusKey)));
+            await()
+                .atMost(Duration.ofSeconds(10))
+                .untilAsserted(() ->
+                    assertThat(waitingBehind(holder))
+                        .as("requests waiting for the held rows")
+                        .isEqualTo(2));
+          });
+      // The end of the transaction only lets the requests go on.
+      for (Future<ResultActions> request : running) {
+        answers.add(request.get(10, TimeUnit.SECONDS));
+      }
+    }
+
+    assertThat(
+            jdbc.sql("SELECT count(*) FROM identity.users WHERE NOT is_disabled")
+                .query(Integer.class)
+                .single())
+        .as("enabled accounts")
+        .isEqualTo(1);
+    List<Disabling> byStatus =
+        Stream.of(
+                new Disabling(rina, "rina", PASSWORD, rinas, rinasKey, answers.get(0)),
+                new Disabling(bayu, "bayu", BAYU_PASSWORD, bayus, bayusKey, answers.get(1)))
+            .sorted(Comparator.comparingInt(Disabling::status))
+            .toList();
+    assertThat(byStatus).extracting(Disabling::status).containsExactly(200, 401);
+    Disabling winner = byStatus.get(0);
+    Disabling loser = byStatus.get(1);
+    loser.answer().andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    // The loser asked to disable the winner, whose account stays as it was.
+    assertThat(
+            jdbc.sql("SELECT version FROM identity.users WHERE id = :id")
+                .param("id", winner.user())
+                .query(Long.class)
+                .single())
+        .isZero();
+    assertThat(jdbc.sql("SELECT key FROM common.idempotency_keys").query(UUID.class).list())
+        .containsExactly(winner.key());
+
+    winner.browser().get(SessionController.PATH).andExpect(status().isOk());
+    loser.browser().get(SessionController.PATH).andExpect(status().isUnauthorized());
+    logInFails(loser.loginName(), loser.password(), "ACCOUNT_DISABLED");
+  }
+
+  @Test
   void aUserChangesTheirOwnPasswordAndStaysLoggedIn() throws Exception {
     rinas
         .change(changePassword(rina), passwordChange(PASSWORD, NEW_PASSWORD), "\"0\"")
@@ -381,6 +467,26 @@ class AccountChangesApiTest {
         .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
   }
 
+  /** How many database sessions wait for the holder's locks, directly or behind another waiter. */
+  private int waitingBehind(int holder) {
+    return jdbc.sql(
+            """
+            WITH RECURSIVE waiting AS (
+                SELECT DISTINCT pid, pg_blocking_pids(pid) AS blockers
+                FROM pg_locks
+                WHERE NOT granted
+            ), behind (pid) AS (
+                SELECT CAST(:holder AS integer)
+                UNION
+                SELECT waiting.pid FROM waiting JOIN behind ON behind.pid = ANY (waiting.blockers)
+            )
+            SELECT count(*) - 1 FROM behind
+            """)
+        .param("holder", holder)
+        .query(Integer.class)
+        .single();
+  }
+
   private Browser logIn(String loginName, String password) throws Exception {
     Browser browser = new Browser(mvc).visit();
     browser.post(SessionController.PATH, login(loginName, password)).andExpect(status().isOk());
@@ -430,5 +536,19 @@ class AccountChangesApiTest {
     {"loginName": "%s", "password": "%s"}\
     """
         .formatted(loginName, password);
+  }
+
+  /** One user's request to disable the other, with what it was answered. */
+  private record Disabling(
+      UUID user,
+      String loginName,
+      String password,
+      Browser browser,
+      UUID key,
+      ResultActions answer) {
+
+    int status() {
+      return answer.andReturn().getResponse().getStatus();
+    }
   }
 }
