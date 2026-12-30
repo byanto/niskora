@@ -17,7 +17,7 @@ This file says which screens exist and what each one shows. What the figures on 
   | Catalogue | SPUs and Merchant SKUs, Packages |
   | Buying | Restock advice, Purchase orders, Match stock-ins, Suppliers |
   | Analysis | Location analysis, Ask niskora |
-  | Setup | Campaign days, Place aliases, Forwarders, Users, Settings |
+  | Setup | Pricing snapshot, Campaign days, Place aliases, Forwarders, Users, Settings |
 
 - **FE-3** The search box takes a code, a number or a name and opens the matching [SPU](../../GLOSSARY.md#catalogue), [Merchant SKU](../../GLOSSARY.md#catalogue), [package](../../GLOSSARY.md#orders) (by Package No or Order No), [purchase order](../../GLOSSARY.md#purchasing) or [supplier](../../GLOSSARY.md#purchasing). It never searches buyer fields.
 - **FE-4** The data freshness chip says how many data sets are [stale](../../GLOSSARY.md#imports), or that all are fresh. It refreshes every minute and links to Imports. When a data set is stale is decided in [foundation.md](foundation.md).
@@ -32,7 +32,7 @@ _Sources: [Main screens and navigation](https://github.com/byanto/niskora/issues
 
 ## 2. Screens
 
-v1 has 22 screens. Each has its own URL.
+v1 has 23 screens. Each has its own URL.
 
 | No. | Screen | Group | Feature folder |
 | --- | --- | --- | --- |
@@ -58,6 +58,7 @@ v1 has 22 screens. Each has its own URL.
 | 20 | Users | Setup | `identity` |
 | 21 | Settings | Setup | `purchasing`, `catalogue` |
 | 22 | Login | none | `identity` |
+| 23 | Pricing snapshot | Setup | `pricing` |
 
 ### Daily
 
@@ -77,7 +78,7 @@ v1 has 22 screens. Each has its own URL.
 - **FE-14** **Catalogue** has three tabs: the SPU list, the flat Merchant SKU list and the [Combination SKU](../../GLOSSARY.md#catalogue) list. Each is a paged table with search and filters (company, active or not, restock level, supplier) and a row photo.
 - **FE-15** **SPU page** shows the SPU's photo and totals, then one row per Merchant SKU with [on hand](../../GLOSSARY.md#stock), [allocated](../../GLOSSARY.md#stock), [available](../../GLOSSARY.md#stock), [on order](../../GLOSSARY.md#purchasing), [sales rate](../../GLOSSARY.md#restock), days left, [Weighted Average Cost](../../GLOSSARY.md#cost) and restock level. It names the Combination SKUs that contain its Merchant SKUs and links to the location analysis for the SPU.
 - **FE-16** On the SPU page a user can pick which Merchant SKU's photo stands for the SPU. Until one is picked it is the photo of the first Merchant SKU. There is no photo upload in v1.
-- **FE-17** **Merchant SKU page** shows the stock figures, the demand per [business day](../../GLOSSARY.md#imports) as a chart with [stockout days](../../GLOSSARY.md#restock) and [campaign days](../../GLOSSARY.md#restock) marked, the restock advice with its working, the supply sources (with adding and editing), and the [stock movements](../../GLOSSARY.md#stock).
+- **FE-17** **Merchant SKU page** shows the catalogue fields, the read-only SKU pricing check from the active [pricing snapshot](../../GLOSSARY.md#pricing) ([pricing.md](pricing.md), PRC-40 to PRC-49: snapshot date and store shown separately from BigSeller freshness, confirmed [pricing cost](../../GLOSSARY.md#cost) and working-sheet intended price/minimum with source row, confirmed Shopee [listing variations](../../GLOSSARY.md#catalogue) with exported and effective [minimum buy](../../GLOSSARY.md#pricing), observed [marketplace category](../../GLOSSARY.md#pricing), separated marketplace fees and [allowances](../../GLOSSARY.md#pricing), estimated [planned profit](../../GLOSSARY.md#pricing) and margin or the reason they are unknown, source-row provenance, and inline read-only price simulation that saves and publishes nothing), and, as later steps land, the stock figures, the demand per [business day](../../GLOSSARY.md#imports) as a chart with [stockout days](../../GLOSSARY.md#restock) and [campaign days](../../GLOSSARY.md#restock) marked, the restock advice with its working, the supply sources (with adding and editing), and the [stock movements](../../GLOSSARY.md#stock).
 - **FE-18** A Merchant SKU with no photo yet, or whose photo failed to download, shows a neutral placeholder of the same size on every screen.
 - **FE-19** **Packages** is a paged table with tabs for all, held, [abandoned](../../GLOSSARY.md#orders), [hub](../../GLOSSARY.md#orders) and with [unmapped lines](../../GLOSSARY.md#orders), and filters for marketplace, store, status and period.
 - **FE-20** **Package page** shows the [package lines](../../GLOSSARY.md#orders) with their [component lines](../../GLOSSARY.md#orders), whether the package counts as demand, the [destination](../../GLOSSARY.md#orders) as exported and as matched, the shipping fields and the [buyer](../../GLOSSARY.md#orders) fields. The buyer fields appear on this page only: never in a list, a CSV, a search result or an agent answer.
@@ -108,6 +109,7 @@ v1 has 22 screens. Each has its own URL.
 - **FE-36** **Settings** shows the company prefix table, which is read-only, and four editable settings: the default lead time and the default order cycle used for a Single SKU with no supply source (RST-22), the safety days (RST-18) and the trading name printed on the Daftar Pesanan (PUR-70). Every change is recorded with who made it and when.
 - **FE-37** **Users** lists every account, with "Add user", "Reset password", and "Disable" or "Enable" ([platform.md](platform.md), PLT-20). A user sees no "Reset password" or "Disable" on their own row: they change their own password from the sidebar (FE-8), which asks for the current one. There are no roles in v1.
 - **FE-38** **Login** takes a login name and a password and stands outside the shell.
+- **FE-113** **Pricing snapshot** shows the active store [pricing snapshot](../../GLOSSARY.md#pricing) (store nickname, marketplace, snapshot date, who uploaded it and when, and counts of confirmed Single SKUs, listing variations and category fee rows, or an empty state when none is loaded), offers a plain download link for the empty `.xlsx` snapshot template, and uploads a `.xlsx` snapshot workbook (never on BigSeller's Imports screen). A rejected workbook changes nothing and lists every faulty row with its reason ([pricing.md](pricing.md), PRC-37 to PRC-40).
 
 _Sources: [Main screens and navigation](https://github.com/byanto/niskora/issues/25), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28), [Frontend architecture and libraries](https://github.com/byanto/niskora/issues/26), the `prototype/main-screens` branch._
 
@@ -133,7 +135,7 @@ _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskor
   | Folder | Holds |
   | --- | --- |
   | `app/` | the shell (sidebar, search box, data freshness chip), the providers and Home |
-  | `features/<module>/` | one folder per backend module that has screens (`catalogue`, `orders`, `imports`, `purchasing`, `restock`, `locations`, `agent`, `identity`), with its screens, components, query definitions and tests side by side |
+  | `features/<module>/` | one folder per backend module that has screens (`catalogue`, `pricing`, `orders`, `imports`, `purchasing`, `restock`, `locations`, `agent`, `identity`), with its screens, components, query definitions and tests side by side |
   | `routes/` | thin route files: each declares the URL and its search parameters and renders a feature screen |
   | `ui/` | the shadcn components |
   | `lib/` | the API client, formatting, translations and the search parameters shared by routes |
@@ -214,7 +216,7 @@ _Sources: [Frontend architecture and libraries](https://github.com/byanto/niskor
 - **FE-76** **Uploads:** the drop zone shows upload progress. The backend answers once the file is stored, with the import marked "processing". The Imports screen then checks every 2 seconds until the report is ready. The user can leave the page meanwhile (FE-6).
 - **FE-77** When an uploaded file is identical to one already imported successfully, the backend points at that import, and the screen says so with a link to its report.
 - **FE-78** **Agent answers** stream as Server-Sent Events read from a `fetch` POST. There is no WebSocket.
-- **FE-79** **Downloads:** every file is made by the backend and fetched by a plain link: the location analysis CSV, the [Daftar Pesanan](../../GLOSSARY.md#purchasing), the [forwarder invoice](../../GLOSSARY.md#purchasing), the BigSeller import file, the supply source sheet and an import's original file. The frontend builds no file.
+- **FE-79** **Downloads:** every file is made by the backend and fetched by a plain link: the location analysis CSV, the [Daftar Pesanan](../../GLOSSARY.md#purchasing), the [forwarder invoice](../../GLOSSARY.md#purchasing), the BigSeller import file, the supply source sheet, the pricing snapshot template and an import's original file. The frontend builds no file.
 - **FE-80** **Repeated requests:** the API client makes one `Idempotency-Key` per user intent, when the user presses the button, and reuses it on a retry of that same press ([engineering.md](engineering.md)). The client retries a press by itself, with its key, when the request got no answer or the backend says the first try is still running (409). Any other failure is shown at once.
 - **FE-81** **Two users editing the same thing:** the API client sends the version it read back as `If-Match` on every change. When the backend refuses the change with 412, the screen keeps what the user typed, says who changed the thing and when, and offers one button that loads the latest version. Nothing is merged or retried automatically.
 - **FE-82** **A new version:** every response carries the backend's build id. When it differs from the build the frontend was made with, the shell shows "A new version is available, reload".

@@ -18,7 +18,7 @@ Read [README.md](README.md) first. Terms are defined in [`GLOSSARY.md`](../../GL
 - **FND-2** The daily order export covers 90 days because a package keeps changing status long after its Order Time and BigSeller has no filter on update time. A shorter range would miss later changes.
 - **FND-3** The daily stock movement export covers 7 days, so a missed day is healed by the next upload. Overlap is merged (FND-67).
 - **FND-4** All dates and times in the exports are Jakarta time (WIB). A [business day](../../GLOSSARY.md#imports) is midnight to midnight WIB.
-- **FND-5** Nothing else is imported: not BigSeller's purchase orders, supplier list, customer list, SKU mapping, purchase suggestions, Supply Source Management data, Reference Cost Price, SPU field or shelf export, not a settlement or fee export, and not the JSON captures.
+- **FND-5** `imports` imports nothing else from BigSeller or the marketplaces: not BigSeller's purchase orders, supplier list, customer list, SKU mapping, purchase suggestions, Supply Source Management data, Reference Cost Price, SPU field or shelf export, not a raw settlement or fee export, and not the JSON captures. Outside `imports`, `purchasing` accepts its own [supply source sheet](../../GLOSSARY.md#purchasing) ([purchasing.md](purchasing.md), PUR-19) and `pricing` accepts its own manually supplied, dated [pricing snapshot](../../GLOSSARY.md#pricing) for one Shopee store ([pricing.md](pricing.md), PRC-37).
 
 _Sources: [Import design for BigSeller exports](https://github.com/byanto/niskora/issues/7), [v1 scope corrections from the export findings](https://github.com/byanto/niskora/issues/17), [Domain model and glossary](https://github.com/byanto/niskora/issues/5), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28)._
 
@@ -53,7 +53,7 @@ _Sources: [Import design for BigSeller exports](https://github.com/byanto/niskor
 - **FND-21** Every SPU belongs to one [company](../../GLOSSARY.md#catalogue), read from the code prefix through a fixed prefix table: `KRN`, `KC` and `BDL` are Kirana; `LM` is Lumio; `SJ`, `SK`, `SP`, `SA`, `SN`, `SM`, `ST` and `SNJ` are Senja. These are invented names and prefixes, used in development, in tests and in these documents. Production reads the real table at startup from the backend's environment ([platform.md](platform.md), PLT-10), so the real company names and prefixes are never in the repository. The table is read-only in Setup. A user can correct an SPU's company by hand. An SPU whose prefix gives no company shows as "no company" under "needs attention".
 - **FND-22** A Combination SKU takes its company from its own code prefix through the same table. Only when its prefix is not in the table does it take the company of its components, and when those belong to different companies it has none. A Combination SKU with no company is not listed under "needs attention".
 - **FND-23** A user can mark a Merchant SKU, or a whole SPU at once, as a [Discontinued Merchant SKU](../../GLOSSARY.md#catalogue). The mark is niskora's own and no import changes it. What it does to restock advice is in [restock.md](restock.md).
-- **FND-24** [Listings](../../GLOSSARY.md#catalogue) are not held in v1.
+- **FND-24** `catalogue` holds no [listings](../../GLOSSARY.md#catalogue). Confirmed listing and [listing variation](../../GLOSSARY.md#catalogue) rows for one Shopee store live only in `pricing`, inside the dated [pricing snapshot](../../GLOSSARY.md#pricing) ([pricing.md](pricing.md), PRC-37).
 
 ### Photos
 

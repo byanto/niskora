@@ -4,7 +4,7 @@ This folder is the description of how niskora behaves. It was assembled from the
 
 ## Purpose
 
-niskora is a business brain that sits beside BigSeller for one multi-store Indonesian e-commerce business. BigSeller syncs orders and stock across marketplaces. niskora takes BigSeller's own exports and answers what BigSeller does not: what to reorder, from whom and when, and where the buyers are.
+niskora is a business brain that sits beside BigSeller for one multi-store Indonesian e-commerce business. BigSeller syncs orders and stock across marketplaces. niskora takes BigSeller's own exports, alongside a manually supplied pricing snapshot for Step 2's read-only SKU pricing check, and answers what BigSeller does not: what a Merchant SKU earns across its confirmed listings at minimum buy, what to reorder, from whom and when, and where the buyers are.
 
 niskora complements BigSeller and never replaces it. BigSeller stays the source of truth for order sync and stock quantities.
 
@@ -19,9 +19,10 @@ niskora complements BigSeller and never replaces it. BigSeller stays the source 
 ## What v1 covers
 
 1. **Import foundation.** A person uploads BigSeller's Excel exports. niskora turns them into a clean [catalogue](../../GLOSSARY.md#catalogue), order history and stock history, and reports what each [import](../../GLOSSARY.md#imports) changed. See [foundation.md](foundation.md).
-2. **Restock advice and purchase orders.** [Restock advice](../../GLOSSARY.md#restock) per [Single SKU](../../GLOSSARY.md#catalogue), and [purchase orders](../../GLOSSARY.md#purchasing) per supplier with their documents. See [restock.md](restock.md) and [purchasing.md](purchasing.md).
-3. **Customer location analysis.** Where [packages](../../GLOSSARY.md#orders) go, by province, city and district, for aiming place-targeted ads. See [locations.md](locations.md).
-4. **A read-only agent.** Answers questions in plain language from niskora's own data. See [agent.md](agent.md).
+2. **Read-only SKU pricing check (one Shopee store).** A person uploads a dated [pricing snapshot](../../GLOSSARY.md#pricing) for one Shopee store, inspects a [Merchant SKU](../../GLOSSARY.md#catalogue)'s confirmed [listing variations](../../GLOSSARY.md#catalogue), minimums, categories, fees and estimated [planned profit](../../GLOSSARY.md#pricing), traces every figure to its source row, and simulates another price without saving or publishing anything while Google Sheets stays the working source. See [pricing.md](pricing.md).
+3. **Restock advice and purchase orders.** [Restock advice](../../GLOSSARY.md#restock) per [Single SKU](../../GLOSSARY.md#catalogue), and [purchase orders](../../GLOSSARY.md#purchasing) per supplier with their documents. See [restock.md](restock.md) and [purchasing.md](purchasing.md).
+4. **Customer location analysis.** Where [packages](../../GLOSSARY.md#orders) go, by province, city and district, for aiming place-targeted ads. See [locations.md](locations.md).
+5. **A read-only agent.** Answers questions in plain language from niskora's own data. See [agent.md](agent.md).
 
 v1 runs on one ARM machine as one Docker Compose stack, with login and no roles. See [platform.md](platform.md).
 
@@ -40,10 +41,10 @@ These hold for every file in this folder.
 - Every [store](../../GLOSSARY.md#orders) that appears in an order export is in scope, Blibli and the built-in channels included. There is no list of allowed stores.
 - There is one warehouse and one stock figure per Single SKU. The second building is shelves inside the warehouse. Stock by area or shelf is left until after v1.
 - A [Combination SKU](../../GLOSSARY.md#catalogue) is virtual: a sale of one is [demand](../../GLOSSARY.md#orders) for each of its [components](../../GLOSSARY.md#catalogue).
-- v1 has one cost, the [Weighted Average Cost](../../GLOSSARY.md#cost), which is BigSeller's figure with freight included. The [pricing cost](../../GLOSSARY.md#cost) is designed with pricing and built after v1.
+- v1 introduces the confirmed [pricing cost](../../GLOSSARY.md#cost) per Single SKU inside Step 2's dated pricing snapshot for planned-margin checks, and brings in BigSeller's [Weighted Average Cost](../../GLOSSARY.md#cost) (freight included) in Step 3's inventory snapshot.
 - v1 keeps no customer record. It has [buyers](../../GLOSSARY.md#orders) and [destinations](../../GLOSSARY.md#orders) only, and a package whose destination is masked or empty has an unknown destination.
 - niskora owns the [supplier](../../GLOSSARY.md#purchasing) list, the [supply sources](../../GLOSSARY.md#purchasing) and the purchase order lifecycle. Receiving stock is still entered in BigSeller ([ADR 0004](../adr/0004-received-quantities-come-from-bigseller-stock-movements.md)).
-- Pricing is modelled now and built as the first feature after v1. The model is in [later/pricing.md](later/pricing.md), and v1 builds nothing for it.
+- v1 builds only the Step 2 read-only SKU pricing check for one Shopee store from a dated snapshot ([ADR 0007](../adr/0007-read-only-sku-pricing-starts-from-a-dated-store-snapshot.md)). Google Sheets stays the working source. The wider pricing model is recorded in [pricing.md](pricing.md) and deferred until priorities are reassessed after real usage.
 
 **Personal data**
 
@@ -72,10 +73,10 @@ Each of these was ruled out on the map. None returns without a new decision.
 
 **Pricing and profit**
 
-- Building pricing, profit analysis, ABC classification, dead-stock reports and campaign planning. Only the pricing model is designed.
-- Promotional prices (special prices, flash sales, vouchers) and a rule for rounding recommended prices to a price ending.
+- Editing, saving or approving prices in niskora, [pricing groups](../../GLOSSARY.md#pricing), target and minimum acceptable margin alerts, [recommended prices](../../GLOSSARY.md#pricing), preferred price endings, [wholesale tier](../../GLOSSARY.md#pricing) management, recurring category review, manual-order price lists, order-level profit analysis, ABC classification, dead-stock reports and campaign planning. v1 builds only Step 2's read-only SKU pricing check and stateless simulation for one Shopee store ([pricing.md](pricing.md)).
+- Promotional prices (special prices, flash sales, vouchers).
 - Pushing prices or price ratios to BigSeller or a marketplace.
-- Loading the Google Sheets workbooks and matching their rows to Single SKUs.
+- Directly parsing raw Google Sheets workbooks or Grist exports without a confirmed dated [pricing snapshot](../../GLOSSARY.md#pricing).
 - Competitor tracking.
 
 **Stock and restock**
@@ -114,6 +115,7 @@ Each of these was ruled out on the map. None returns without a new decision.
 | --- | --- | --- |
 | `README.md` | purpose, scope, out of scope, settled constraints, reading order | none |
 | [`foundation.md`](foundation.md) | imports, catalogue, orders, stock | `FND` |
+| [`pricing.md`](pricing.md) | Step 2 read-only SKU pricing check (v1) and the wider pricing model (deferred) | `PRC` |
 | [`restock.md`](restock.md) | restock advice | `RST` |
 | [`purchasing.md`](purchasing.md) | suppliers, supply sources, purchase orders, the three documents | `PUR` |
 | [`locations.md`](locations.md) | customer location analysis | `LOC` |
@@ -122,7 +124,6 @@ Each of these was ruled out on the map. None returns without a new decision.
 | [`engineering.md`](engineering.md) | module layout, testing, CI, migrations, API conventions | `ENG` |
 | [`frontend.md`](frontend.md) | architecture, the screens, visual design | `FE` |
 | [`build-order.md`](build-order.md) | the build steps | none |
-| [`later/pricing.md`](later/pricing.md) | the pricing model, not part of v1 | `PRC` |
 
 Suggested order: this file, then `foundation.md`, because every other area stands on it, then the area being built. `engineering.md` and `platform.md` apply to every build ticket.
 

@@ -7,6 +7,7 @@ Read [README.md](README.md) first. This file orders the work and adds no behavio
 ## Why this order
 
 - The walking skeleton is first, so that every later step can be released and used on real data the day it merges.
+- Step 2 puts a read-only SKU pricing check for one Shopee store right after the first Single SKU import and Merchant SKU page, so the owner can check listing margins and try a price from a dated snapshot before building the rest of the catalogue, stock and order pipeline. Priorities are reassessed after real usage and Step 3's inventory snapshot.
 - Location analysis needs only orders, so it comes before the purchasing chain.
 - The agent is last, because its tools sit on every other module.
 - The end of step 3 is the first slice the operator uses daily.
@@ -17,7 +18,7 @@ Read [README.md](README.md) first. This file orders the work and adds no behavio
 | Step | Builds | Backend modules | Depends on |
 | --- | --- | --- | --- |
 | 1 | Walking skeleton | `common`, `identity` | nothing |
-| 2 | Merchant SKU list import and the catalogue screens | `catalogue`, `imports` | 1 |
+| 2 | Merchant SKU list import, catalogue screens and the read-only SKU pricing check | `catalogue`, `imports`, `pricing` | 1 |
 | 3 | Inventory snapshot and order imports, packages, Home | `orders`, `stock`, `imports` | 2 |
 | 4 | Stock movement import and the history load | `stock`, `imports` | 3 |
 | 5 | Customer location analysis | `locations` | 3 |
@@ -51,28 +52,28 @@ The module dependencies are in [engineering.md](engineering.md). A module is cre
 
 _Area files: [platform.md](platform.md), [engineering.md](engineering.md), [frontend.md](frontend.md)._
 
-## Step 2: Merchant SKU list import and the catalogue screens
+## Step 2: Merchant SKU list import, catalogue screens and the read-only SKU pricing check
 
-**Goal.** The catalogue is in niskora: every [Merchant SKU](../../GLOSSARY.md#catalogue), [Combination SKU](../../GLOSSARY.md#catalogue), [SPU](../../GLOSSARY.md#catalogue) and [company](../../GLOSSARY.md#catalogue), kept current by uploading BigSeller's Merchant SKU list.
+**Goal.** The catalogue is in niskora: every [Merchant SKU](../../GLOSSARY.md#catalogue), [Combination SKU](../../GLOSSARY.md#catalogue), [SPU](../../GLOSSARY.md#catalogue) and [company](../../GLOSSARY.md#catalogue), kept current by uploading BigSeller's Merchant SKU list, and the owner can look up a Single SKU on its Merchant SKU page, compare its confirmed Shopee [listing variations](../../GLOSSARY.md#catalogue) from a dated [pricing snapshot](../../GLOSSARY.md#pricing), trace every figure to its source row and simulate another price without saving or publishing anything.
 
 **Depends on.** Step 1.
 
 **Builds.**
 
-- The `imports` module: the upload with its drop zone, file type detection, the stored original file, the [import](../../GLOSSARY.md#imports) record and its report, background processing, the repeated-file check and staleness.
-- The Merchant SKU list import with its Combination SKU sheet, into the `catalogue` module: SPUs derived from the code, companies from the prefix table, retiring, and the "Merchant SKUs added" event.
-- Photos copied from BigSeller's Image URL.
-- Screens: Imports, Import report, Catalogue with its three tabs, SPU page and Merchant SKU page (catalogue fields only), and Settings with the read-only prefix table. Imports replaces the placeholder route that Home's empty state already links to, and joins the sidebar.
-- The synthetic export files for this data set.
+- First slice: the `imports` and `catalogue` tracer bullet for a single `.xlsx` Merchant SKU list (Single SKUs only), and the flat Merchant SKU list and Merchant SKU page (#84, #85).
+- Second slice (immediately after #85): the `pricing` module for one Shopee store, with the Pricing snapshot upload screen under Setup, the downloadable `.xlsx` snapshot template, whole-file snapshot validation, the read-only pricing and provenance section on the Merchant SKU page (showing the pricing snapshot date separately from BigSeller freshness), and stateless read-only price simulation ([pricing.md](pricing.md), PRC-37 to PRC-50).
+- Remaining catalogue slices: rejected, zipped and repeated files so the full multi-file Merchant SKU export loads as one unit (#89); SPUs derived from the code and companies from the prefix table with Settings (#86); Combination SKUs from the second sheet (#87); updates, retiring with the 2% confirmation guard, and the "Merchant SKUs added" event (#88); photos copied from BigSeller's Image URL (#90); and Merchant SKU list freshness (#91).
+- The synthetic export and pricing snapshot files for these slices.
 
 **Done when.**
 
-- The operator uploads the real Merchant SKU list on production and the catalogue screens show every Merchant SKU with its SPU, company and photo.
+- After #85 and the pricing check, the owner finds a Single SKU, compares all its mapped Shopee listings (including differing category fees and multi-piece minimums), traces each figure to its source row, and tries another price on one listing while seeing that other listings and stored data stay unchanged.
+- The operator uploads the complete real Merchant SKU list as one zip on production and the catalogue screens show every Merchant SKU with its SPU, company and photo.
 - A second upload of a newer list reports what was added, changed and [not seen](../../GLOSSARY.md#imports).
-- A structurally wrong file is rejected whole, with the reason in its report.
-- The data freshness chip shows the Merchant SKU list as fresh, and as [stale](../../GLOSSARY.md#imports) once its allowed age has passed.
+- A structurally wrong export or faulty pricing snapshot is rejected whole, with the reason shown.
+- The data freshness chip shows the Merchant SKU list as fresh, and as [stale](../../GLOSSARY.md#imports) once its allowed age has passed, while the pricing snapshot shows its own snapshot date separately.
 
-_Area files: [foundation.md](foundation.md), [frontend.md](frontend.md)._
+_Area files: [foundation.md](foundation.md), [pricing.md](pricing.md), [frontend.md](frontend.md)._
 
 ## Step 3: Inventory snapshot and order imports, packages and Home
 
@@ -233,6 +234,6 @@ _Area files: [agent.md](agent.md), [frontend.md](frontend.md)._
 
 ## After step 9
 
-v1 is complete. Pricing is the first feature after it, and its model is in [later/pricing.md](later/pricing.md).
+v1 is complete. Priorities for the wider pricing capabilities recorded in [pricing.md](pricing.md) (such as [Weighted Average Cost](../../GLOSSARY.md#cost) real-profit comparison after Step 3, pricing groups, category verification, recommendations, wholesale tiers and multi-marketplace support) are reassessed from real usage rather than pre-committed in a fixed post-v1 queue.
 
 _Sources: [Assemble the v1 spec and build order](https://github.com/byanto/niskora/issues/29), [Bounded contexts and module layout](https://github.com/byanto/niskora/issues/6), [Deployment, login and roles](https://github.com/byanto/niskora/issues/12), [Monitoring and alerting](https://github.com/byanto/niskora/issues/27), [Final review of the v1 spec](https://github.com/byanto/niskora/issues/36)._

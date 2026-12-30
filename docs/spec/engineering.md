@@ -30,11 +30,12 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
 ## 2. Modules
 
 - **ENG-9** niskora is one bounded context with one `GLOSSARY.md`. A term means the same in every module.
-- **ENG-10** The backend is cut into nine Spring Modulith modules under `com.niskora`:
+- **ENG-10** The backend is cut into ten Spring Modulith modules under `com.niskora`:
 
   | Module | Owns | Depends on |
   | --- | --- | --- |
   | `catalogue` | Merchant SKUs, Combination SKUs and components, SPUs, companies, the prefix table, photos | none |
+  | `pricing` | dated store pricing snapshots, confirmed listing variations, pricing costs, fee and allowance assumptions, planned profit and margin calculations, read-only price simulation | `catalogue` |
   | `orders` | marketplaces, stores, packages, package lines, component lines, held packages, demand, destinations as exported, buyer personal data | `catalogue` |
   | `stock` | inventory snapshots, stock movements, stock history gaps, stockout days, Weighted Average Cost | `catalogue` |
   | `imports` | uploads, file type detection, translation of BigSeller's formats, the import record and its report, staleness, the stored original files | `catalogue`, `orders`, `stock` |
@@ -44,7 +45,7 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
   | `agent` | the agent, its tools and conversations | the public queries of any module, never buyer personal data |
   | `identity` | users and login | none |
 
-- **ENG-11** A tenth, technical module `common` holds only things with no business rule: the business day type and the Jakarta clock, the Problem Details error shape, paging, the handling of repeated requests with its store of `Idempotency-Key`s in a `common` schema (ENG-85, ENG-86), the port to Object Storage, with its keys under the three prefixes of PLT-11 (PLT-5), the build id header (ENG-92) and the fixed parts of the OpenAPI document (ENG-89). A business type stays with its owner, so the Merchant SKU code type is part of the public interface of `catalogue`.
+- **ENG-11** An eleventh, technical module `common` holds only things with no business rule: the business day type and the Jakarta clock, the Problem Details error shape, paging, the handling of repeated requests with its store of `Idempotency-Key`s in a `common` schema (ENG-85, ENG-86), the port to Object Storage, with its keys under the three prefixes of PLT-11 (PLT-5), the build id header (ENG-92) and the fixed parts of the OpenAPI document (ENG-89). A business type stays with its owner, so the Merchant SKU code type is part of the public interface of `catalogue`.
 - **ENG-12** Each module owns its REST endpoints. There is no `api` or `web` module that reaches into the others.
 - **ENG-13** Dependencies point one way, as in the table, with no cycles. Each module declares the modules it may depend on.
 - **ENG-14** A direct call to a module's public interface is the default, for every query and for every command that must succeed or fail with its caller.
@@ -56,6 +57,7 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
   - Only `orders` computes demand.
   - Only `stock` computes stockout days.
   - Only `imports` answers whether data is stale.
+  - Only `pricing` reads the dated pricing snapshot workbook and computes planned profit, margin and read-only price simulations.
   - `agent` holds no business data. Each tool calls a public query interface, the same ones the screens use, and no module knows that `agent` exists ([ADR 0005](../adr/0005-the-agent-answers-through-fixed-tools-and-never-writes-sql.md)).
 - **ENG-17** Rules live in the domain layer of a module, where they are tested without Spring and without a database. A `Service` that grows slow to test is a sign that rules have leaked out of the domain layer.
 - **ENG-97** A module is built in layers, each named by its role (ENG-96). The choice is recorded in [ADR 0006](../adr/0006-modules-expose-concrete-services.md).
@@ -64,7 +66,7 @@ _Sources: [Spring Boot 4 stack versions and compatibility](https://github.com/by
   - **Adapters** (`Controller`, `Repository`, `Reader`, `Worker`, ...): Spring at the edges. Edge code with no role suffix, such as a `LoggedInUser` that implements Spring Security's `UserDetails`, lives in a sub-package (`identity.security`), which the ArchUnit test does not check because a sub-package holds edge code only. A repository is one package-private interface extending `JpaRepository`. The one exception is a technical table with no entity, such as the stored `Idempotency-Key`s (ENG-86): its repository is a package-private class that uses `JdbcClient`.
   - **What other modules see:** the public `Service` classes and domain types in the module's base package, and the shared helpers in `common.api`. `common` is a shared module whose base package every module may use, while `common.api` is a named interface, so a module with closed `allowedDependencies` names `"common :: api"` to use `Problems`, `Sorting` or `PagedList`. Everything else is package-private or in a sub-package, and Spring Modulith fails the build on a reach inside (ENG-43).
   - **Interfaces** only where there is more than one implementation, which in practice means systems outside niskora: `ObjectStorage` today, the AI provider later (ENG-34). No use case interface per operation, no repository port.
-- **ENG-18** Pricing becomes its own module `pricing` after v1, depending only on `catalogue`. v1 creates nothing for it, not even an empty module.
+- **ENG-18** `pricing` enters in Step 2 for the read-only SKU pricing check, owning its own `pricing` schema and depending only on `catalogue` (and shared `common`, [ADR 0007](../adr/0007-read-only-sku-pricing-starts-from-a-dated-store-snapshot.md)). It requires neither `orders` nor `stock` in Step 2.
 
 _Sources: [Bounded contexts and module layout](https://github.com/byanto/niskora/issues/6), [Reporting and read model approach](https://github.com/byanto/niskora/issues/15), [Purchase order model and documents](https://github.com/byanto/niskora/issues/9), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28), [Name backend classes and frontend files by their role](https://github.com/byanto/niskora/issues/101)._
 
@@ -147,7 +149,7 @@ _Sources: [Engineering conventions: testing, CI and migrations](https://github.c
   | `Service` | a module's business operations. The public ones are the module's way in for other modules |
   | `Repository` | database access for one entity, or for one technical table with no entity (ENG-97) |
   | `Worker` | a scheduled background loop |
-  | `Reader` | reads an external file format, only in `imports` |
+  | `Reader` | reads an external file format (BigSeller exports in `imports`, the supply source sheet in `purchasing`, the pricing snapshot in `pricing`) |
   | `Command` | a command run from the command line on the server, such as `FirstUserCommand` |
   | `Application`, `Configuration`, `Properties`, `Filter`, `Interceptor`, `Resolver`, `Handler`, `Exception` | the Spring or Java role |
   | none | domain: an entity (package-private), a value such as `BusinessDay`, or the input of a service operation such as `SingleSkuDetails` |
@@ -269,7 +271,7 @@ The `api-and-interface-design` skill from `addyosmani/agent-skills` applies as w
 
 ### Repeated requests
 
-- **ENG-85** Every `POST` that creates something or triggers an action requires an `Idempotency-Key` header: a UUID the frontend makes once per user intent and reuses on a retry. Keys are kept for 24 hours. Logging in is the one exception: a repeat only starts a fresh session, which is harmless, and replaying a stored login response (ENG-86) would hand out a session cookie again.
+- **ENG-85** Every `POST` that creates something or triggers an action requires an `Idempotency-Key` header: a UUID the frontend makes once per user intent and reuses on a retry. Keys are kept for 24 hours. The two exceptions, marked `@WithoutIdempotencyKey`, are logging in (a repeat only starts a fresh session, which is harmless, and replaying a stored login response under ENG-86 would hand out a session cookie again) and multipart file uploads (a multipart body gets a new boundary on every retry so its request hash cannot match, while BigSeller uploads are guarded by SHA-256 under FND-12 and a pricing snapshot upload is an idempotent whole-snapshot replacement under PRC-50).
 - **ENG-86** The backend takes the key's lock and claims the key with a unique constraint in a single insert, never by looking first and inserting after, in the same transaction as the request's own work. It stores the key with a hash of the request and, when the request succeeds, its response, so the work and its stored response commit together or not at all. A repeat replays a stored response. A repeat that arrives while the first request is still running gets a 409. A key reused with a different body gets a 422. A request that fails, refused or broken, stores nothing, so a repeat runs it again, which is safe because the failed request changed nothing. Work outside the database, such as a file copied to Object Storage, is not rolled back.
 
   A repeated upload is caught by the file's SHA-256, as described in [foundation.md](foundation.md).
