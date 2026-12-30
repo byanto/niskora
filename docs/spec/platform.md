@@ -55,7 +55,7 @@ _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues
 
 ## 4. Stored files
 
-- **PLT-21** Every uploaded file is kept in its original form in Object Storage.
+- **PLT-21** Every BigSeller export uploaded through `imports` (FND-11) is kept in its original form in Object Storage under the prefixes of PLT-11. Spreadsheets owned by domain modules outside `imports` - Step 2's dated [pricing snapshot](../../GLOSSARY.md#pricing) ([pricing.md](pricing.md), PRC-37; [ADR 0007](../adr/0007-read-only-sku-pricing-starts-from-a-dated-store-snapshot.md)) and `purchasing`'s [supply source sheet](../../GLOSSARY.md#purchasing) ([purchasing.md](purchasing.md), PUR-19) - are validated and stored directly in PostgreSQL with their upload metadata and provenance or audit trail; their uploaded `.xlsx` files are not retained in Object Storage.
 - **PLT-22** A daily upload is deleted after 1 year by the bucket's lifecycle rule. Each daily order export repeats the 90 days before it, so the old files are nearly all duplicates.
 - **PLT-23** The files of the history load are kept forever.
 - **PLT-24** The stored originals are what allows the past to be rebuilt by hand, should that ever be needed.
