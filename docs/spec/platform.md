@@ -12,7 +12,7 @@ How a particular installation is deployed, backed up and watched is not part of 
 - **PLT-2** There are two environments: local Docker Compose and production. There is no staging in v1.
 - **PLT-3** Caddy serves the built React app and forwards `/api` to the backend, so the browser sees a single origin.
 - **PLT-4** PostgreSQL runs as a container in that stack, with its data on the machine's disk. No managed database is used ([ADR 0001](../adr/0001-self-hosted-postgresql-on-the-app-machine.md)).
-- **PLT-5** Uploaded files and photos are kept in OCI Object Storage, never on the machine's disk.
+- **PLT-5** Stored originals (PLT-21) and photos are kept in OCI Object Storage, never on the machine's disk.
 - **PLT-6** The stack serves plain HTTP and publishes no port to the internet. TLS ends in front of it, so niskora is always reached over HTTPS and its session cookie can be `Secure` (PLT-12).
 
 _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues/12), [Spring Boot 4 stack versions and compatibility](https://github.com/byanto/niskora/issues/3), [Bringing in the Google Sheets and Grist data](https://github.com/byanto/niskora/issues/28), [Which parts of step 1 live in the private operations repository](https://github.com/byanto/niskora/issues/76)._
@@ -55,7 +55,7 @@ _Sources: [Deployment, login and roles](https://github.com/byanto/niskora/issues
 
 ## 4. Stored files
 
-- **PLT-21** Every uploaded file is kept in its original form in Object Storage.
+- **PLT-21** Every uploaded file is kept in its original form in Object Storage, except Step 2's dated [pricing snapshot](../../GLOSSARY.md#pricing) workbook ([pricing.md](pricing.md), PRC-37; [ADR 0007](../adr/0007-read-only-sku-pricing-starts-from-a-dated-store-snapshot.md)), which is validated and stored directly in PostgreSQL with its upload metadata and source-row provenance while Google Sheets remains the working source. Whether `purchasing`'s [supply source sheet](../../GLOSSARY.md#purchasing) ([purchasing.md](purchasing.md), PUR-19) retains its original file is confirmed when Step 6 is planned.
 - **PLT-22** A daily upload is deleted after 1 year by the bucket's lifecycle rule. Each daily order export repeats the 90 days before it, so the old files are nearly all duplicates.
 - **PLT-23** The files of the history load are kept forever.
 - **PLT-24** The stored originals are what allows the past to be rebuilt by hand, should that ever be needed.
